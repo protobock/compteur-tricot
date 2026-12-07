@@ -81,7 +81,16 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .c2 button.inc{background:var(--note-bg);border-color:transparent;color:var(--note)}
 .c2 button.small{width:auto;min-width:40px;padding:0 8px;white-space:nowrap;height:40px;font-size:16px;font-weight:600;color:var(--muted);background:none;border:0}
 .c2 button.small.danger{color:var(--hot)}
-.addc2{align-self:flex-start}
+.addc2{justify-self:start}
+.pace{font-size:14px;color:var(--muted)}
+.pace b{color:var(--ink);font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:2px}
+.stat span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.stat b{font-family:var(--font-display);font-size:22px;font-variant-numeric:tabular-nums}
+.days li{justify-content:space-between}
+.days .d{font-weight:600}
+.days .m{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
 .warn{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:8px 10px;font-size:14px;font-weight:600}
 
 main{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding-block:8px 12px;overflow:hidden}
@@ -156,6 +165,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .progress{font-size:16px}.track{height:12px;border-radius:6px}
   .warn{font-size:17px;padding:12px 14px}
   .side{font-size:18px}.side b{font-size:18px}
+  .pace{font-size:16px}
   .alert{font-size:22px;padding:14px 18px}
   .c2 .val{font-size:44px}.c2 button{width:64px;height:64px;font-size:24px}.c2 input{font-size:18px}.upcoming{font-size:16px}
   .bar{max-width:760px;margin-inline:auto}
@@ -183,6 +193,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     <div id="progress" class="progress" hidden><div class="track"><div id="fill" class="fill"></div></div><span id="progressText"></span></div>
     <div id="alerts" class="alert" hidden></div>
     <div id="upcoming" class="upcoming" hidden></div>
+    <div id="pace" class="pace" hidden></div>
     <div id="warn" class="warn" hidden></div>
     <div id="c2" class="c2" hidden>
       <input id="c2label" aria-label="Nom du deuxième compteur" placeholder="Deuxième compteur">
@@ -220,6 +231,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   <nav class="tabs" role="tablist" aria-label="Sections">
     <button type="button" role="tab" data-tab="hist">Historique</button>
     <button type="button" role="tab" data-tab="rem">Rappels</button>
+    <button type="button" role="tab" data-tab="pace">Rythme</button>
     <button type="button" role="tab" data-tab="projects">Tricots</button>
     <button type="button" role="tab" data-tab="help">Aide</button>
   </nav>
@@ -249,6 +261,19 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       <p id="remEmpty" class="empty-note">Aucun rappel. Ajoute un rang et une consigne : l’app te la lira juste avant de tricoter ce rang.</p>
     </div>
 
+    <div class="panel" id="tab-pace" role="tabpanel" hidden>
+      <div class="stats">
+        <div class="stat"><span>Temps de tricot</span><b id="stTotal">–</b></div>
+        <div class="stat"><span>Aujourd’hui</span><b id="stToday">–</b></div>
+        <div class="stat"><span>Par rang (récent)</span><b id="stPer">–</b></div>
+        <div class="stat"><span>Rangs par heure</span><b id="stRate">–</b></div>
+      </div>
+      <p id="stGoal" class="help" hidden></p>
+      <h2 class="subhead">Par jour</h2>
+      <ul id="days" class="list days"></ul>
+      <p class="help">Calculé à partir de l’heure de chaque +1. Les pauses de plus de 20 minutes entre deux rangs ne comptent pas.</p>
+    </div>
+
     <div class="panel" id="tab-projects" role="tabpanel" hidden>
       <div class="tools">
         <button id="newProject" class="ghost primary" type="button">+ Nouveau tricot</button>
@@ -265,6 +290,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <b>Rang 1 tricoté</b> : indique si le rang 1 est sur l’endroit ou l’envers ; l’app affiche alors le côté du prochain rang. Choisis « en rond » pour un tricot circulaire.<br>
         <b>Rappels</b> : une consigne liée à un rang (« rang 40 : diminuer »), ou répétée (« tous les 6 rangs dès le rang 10 »), lue à voix haute et affichée quand tu finis le rang d’avant, pour l’avoir sous les yeux en tricotant ce rang.<br>
         <b>Deuxième compteur</b> : un petit compteur indépendant (torsades, augmentations…), sous le grand numéro. ↺ 0 le remet à zéro (deux touchers).<br>
+        <b>Rythme</b> : temps passé, durée moyenne d’un rang et temps restant jusqu’à l’objectif, calculés à partir de l’heure de chaque +1.<br>
         <b>Tricots</b> : un compteur par ouvrage (dos, manches…).<br>
         L’écran reste allumé tant que l’app est ouverte. Les données restent dans Safari, sur cet appareil.</p>
     </div>
@@ -283,7 +309,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 <script>
 /* Version de l’app : à augmenter à chaque changement (et à noter dans le README) */
-const APP_VERSION = "21";
+const APP_VERSION = "22";
 const APP_DATE = "7 déc. 2026";
 const $ = id => document.getElementById(id);
 
@@ -386,6 +412,30 @@ function nextReminder(nextRow){
   return best;
 }
 
+/* Temps et rythme : durée de chaque rang = écart entre deux +1 consécutifs (pauses > 20 min exclues) */
+const PAUSE = 20 * 60 * 1000;
+function fmtDur(ms){
+  const m = Math.round(ms / 60000);
+  if (ms < 60000) return Math.max(1, Math.round(ms / 1000)) + " s";
+  if (m < 60){ const sec = Math.round((ms % 60000) / 1000); return m < 10 && sec ? Math.floor(ms/60000) + " min " + String(sec).padStart(2,"0") : m + " min"; }
+  return Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0");
+}
+function paceStats(p){
+  const E = p.entries, steps = [];
+  for (let i = 1; i < E.length; i++){
+    const dt = E[i].t - E[i-1].t;
+    if (E[i].v === E[i-1].v + 1 && dt > 0 && dt <= PAUSE) steps.push({ t: E[i].t, dt });
+  }
+  const total = steps.reduce((a, s) => a + s.dt, 0);
+  const recent = steps.slice(-10).map(s => s.dt).sort((a,b) => a - b);
+  const per = recent.length >= 3 ? recent[Math.floor(recent.length / 2)] : 0; // médiane des 10 derniers rangs
+  const today = new Date().toDateString();
+  const todaySteps = steps.filter(s => new Date(s.t).toDateString() === today);
+  const days = new Map();
+  for (const s of steps){ const k = new Date(s.t).toDateString(); const d = days.get(k) || { t: s.t, rows: 0, ms: 0 }; d.rows++; d.ms += s.dt; days.set(k, d); }
+  return { total, per, todayRows: todaySteps.length, todayMs: todaySteps.reduce((a, s) => a + s.dt, 0), days: [...days.values()].reverse(), samples: steps.length };
+}
+
 function apply(action){
   const E = P().entries;
   if (action === "undo"){ if (!E.length) return; E.pop(); }
@@ -451,6 +501,15 @@ function render(flash){
     up.append(document.createTextNode("Prochain rappel : "), b, document.createTextNode(" (dans " + (nx.row - row - 1) + (nx.row - row - 1 > 1 ? " rangs" : " rang") + ") · " + nx.text));
   }
 
+  // rythme
+  const st = paceStats(p), pc = $("pace");
+  pc.hidden = !st.per; pc.textContent = "";
+  if (st.per){
+    const b1 = document.createElement("b"); b1.textContent = "≈ " + fmtDur(st.per);
+    pc.append(b1, document.createTextNode(" par rang"));
+    if (goal > row){ const b2 = document.createElement("b"); b2.textContent = "≈ " + fmtDur(st.per * (goal - row)); pc.append(document.createTextNode(" · objectif dans "), b2, document.createTextNode(" de tricot")); }
+  }
+
   // rang sauté ou répété ?
   const w = $("warn");
   if (E.length >= 2){
@@ -474,7 +533,7 @@ function render(flash){
     if (document.activeElement !== $("c2label")) $("c2label").value = c2.label || "";
   }
 
-  renderLog(); renderReminders(); renderProjects(); renderTabs();
+  renderLog(); renderReminders(); renderPace(st, row, goal); renderProjects(); renderTabs();
 }
 
 function renderLog(){
@@ -545,6 +604,28 @@ $("remForm").addEventListener("submit", ev => {
   $("remRow").value = ""; $("remText").value = ""; save(); render();
   hint("Rappel ajouté pour le rang " + row + ".");
 });
+
+function renderPace(st, row, goal){
+  $("stTotal").textContent = st.total ? fmtDur(st.total) : "–";
+  $("stToday").textContent = st.todayRows ? st.todayRows + (st.todayRows > 1 ? " rangs" : " rang") + " · " + fmtDur(st.todayMs) : "–";
+  $("stPer").textContent = st.per ? fmtDur(st.per) : "–";
+  $("stRate").textContent = st.per ? (3600000 / st.per).toFixed(st.per > 360000 ? 1 : 0).replace(".", ",") : "–";
+  const g = $("stGoal");
+  if (st.per && goal > row){
+    const ms = st.per * (goal - row), end = new Date(Date.now() + ms);
+    g.hidden = false;
+    g.textContent = "Objectif : encore " + (goal - row) + " rangs, soit ≈ " + fmtDur(ms) + " de tricot" +
+      (ms < 8 * 3600000 ? " (vers " + end.toLocaleTimeString("fr-CH", { hour: "2-digit", minute: "2-digit" }) + " si tu continues sans pause)." : ".");
+  } else g.hidden = true;
+  const ul = $("days"); ul.textContent = "";
+  for (const d of st.days.slice(0, 14)){
+    const li = document.createElement("li");
+    const a = document.createElement("span"); a.className = "d"; a.textContent = new Date(d.t).toLocaleDateString("fr-CH", { weekday: "long", day: "numeric", month: "long" });
+    const b = document.createElement("span"); b.className = "m"; b.textContent = d.rows + (d.rows > 1 ? " rangs" : " rang") + " · " + fmtDur(d.ms);
+    li.append(a, b); ul.append(li);
+  }
+  ul.hidden = !st.days.length;
+}
 
 const lastActivity = p => p.entries.length ? p.entries[p.entries.length-1].t : (p.created || 0);
 function renderProjects(){
