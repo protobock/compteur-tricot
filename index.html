@@ -22,6 +22,21 @@
     --accent:#c08ae8; --accent-ink:#1a0f22; --hot:#ff7a5c; --warn:#ffc266; --warn-bg:#3a2a10;
     --note:#7fe0c3; --note-bg:#123129; color-scheme: dark; }
 }
+/* Groupes de couleur : chaque famille de fonctions a sa teinte, reprise sur sa carte, son onglet et ses boutons */
+.g-row  {--g:#7b45a8;--g-bg:#f2eaf8;--g-ink:#fff}
+.g-rem  {--g:#b45f06;--g-bg:#fff2dd;--g-ink:#fff}
+.g-notes{--g:#1d7a66;--g-bg:#e1f3ed;--g-ink:#fff}
+.g-pace {--g:#2d61ad;--g-bg:#e6eefa;--g-ink:#fff}
+.g-c2   {--g:#b03a72;--g-bg:#fbe8f1;--g-ink:#fff}
+.g-app  {--g:#56606b;--g-bg:#eceff2;--g-ink:#fff}
+@media (prefers-color-scheme: dark){
+  .g-row  {--g:#c99af0;--g-bg:#2a1f36;--g-ink:#1a0f22}
+  .g-rem  {--g:#f2aa50;--g-bg:#30230f;--g-ink:#231505}
+  .g-notes{--g:#6fd6bb;--g-bg:#11302a;--g-ink:#06201a}
+  .g-pace {--g:#8fb5f2;--g-bg:#162338;--g-ink:#0b1628}
+  .g-c2   {--g:#f191c0;--g-bg:#35182a;--g-ink:#2a0b1a}
+  .g-app  {--g:#aab3bd;--g-bg:#23272c;--g-ink:#14171a}
+}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
@@ -165,7 +180,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .top{grid-area:top;display:flex;flex-direction:column;justify-content:flex-start;gap:12px;padding-block:16px;overflow-y:auto}
   main{grid-area:main;border-left:1px solid var(--line);padding-block:16px}
   footer{grid-area:foot}
-  .row{font-size:clamp(110px,min(24vw,34vh),300px)}
+  .row{font-size:clamp(100px,min(22vw,27vh),260px)}
   .label{font-size:15px}
   .readout{align-items:center}
   .plus{width:clamp(150px,18vw,220px);height:clamp(150px,18vw,220px);border-radius:36px;font-size:clamp(56px,6vw,80px)}
@@ -176,18 +191,68 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .side{font-size:18px}.side b{font-size:18px}
   .pace{font-size:16px}
   .alert{font-size:22px;padding:14px 18px}
-  .c2 .val{font-size:44px}.c2 button{width:64px;height:64px;font-size:24px}.c2 input{font-size:18px}.upcoming{font-size:16px}
+  .c2 .val{font-size:44px}.c2 button{width:56px;height:56px;font-size:22px}.c2 input{font-size:18px}.upcoming{font-size:16px}
   .bar{max-width:760px;margin-inline:auto}
 }
 body.locked *{pointer-events:none}
 body.locked #plus,body.locked #unlock,body.locked #unlock *{pointer-events:auto}
-body.locked header,body.locked main,body.locked footer form,body.locked .info{opacity:.3}
+body.locked header,body.locked main,body.locked footer form,body.locked .info,body.locked .rowcard>:not(.readout){opacity:.3}
 .unlock{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;overflow:hidden;
   border:0;border-radius:999px;padding:14px 26px;font:inherit;font-size:16px;font-weight:700;background:var(--ink);color:var(--bg);
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
-.unlock .bar{position:absolute;inset:0;width:0;background:var(--accent);opacity:.6}
-.unlock.holding .bar{width:100%;transition:width 1s linear}
+.unlock .ubar{position:absolute;inset:0;width:0;background:var(--accent);opacity:.6}
+.unlock.holding .ubar{width:100%;transition:width 1s linear}
 .unlock .lbl{position:relative}
+.grp{background:var(--g-bg);border:1px solid color-mix(in srgb,var(--g) 22%,transparent);border-radius:16px;padding:12px 14px;display:grid;gap:8px}
+.grp.slim{padding:8px 14px}
+.grp.auto:not(:has(> :not([hidden]))){display:none}
+.grp h2{color:var(--g);margin:0}
+.top{display:flex;flex-direction:column;gap:10px;padding-block:10px}
+.info{padding:0;gap:10px}
+.rowcard .readout{padding-block:0}
+.rowcard .fill{background:var(--g)}
+.rowcard .track{background:color-mix(in srgb,var(--g) 18%,var(--surface))}
+.g-rem .alert{background:var(--g);color:var(--g-ink)}
+.g-rem .upcoming,.g-rem .upcoming b{color:var(--g)}
+.g-rem .upcoming{opacity:.95}
+.g-pace .pace,.g-pace .pace b{color:var(--g)}
+.c2.grp{display:flex}
+.c2 button.inc{background:var(--g);color:var(--g-ink)}
+.c2 .val{color:var(--g)}
+.addc2{color:var(--g);border-color:color-mix(in srgb,var(--g) 40%,transparent);background:var(--g-bg)}
+[class*="g-"] .ghost.primary{background:var(--g);border-color:var(--g);color:var(--g-ink)}
+.grp .ghost:not(.primary):not(.danger){background:var(--surface);border-color:color-mix(in srgb,var(--g) 30%,var(--line))}
+.grp .toggle input,.grp .settings .toggle input{accent-color:var(--g)}
+.grp .setinfo{color:var(--g)}
+.pinned{gap:10px}
+.pinned .grp{padding:10px 12px;gap:6px}
+.pinned .settings{gap:8px}
+.infoline{display:flex;align-items:center;gap:10px;justify-content:flex-end}
+.infoline .setinfo{flex:1;font-size:13px}
+.appgrid{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
+.tools.col{flex-direction:column;align-items:stretch}
+.plus{background:var(--g,var(--accent))}
+.tabs button{padding:8px 8px;gap:5px}
+.scroller{margin-top:-12px}
+.settings{grid-template-columns:1fr 1fr 1.3fr}
+.settings label.full{grid-column:auto}
+.tabs{gap:2px;border-bottom:0}
+.tabs button{border-radius:10px 10px 0 0;border-bottom:3px solid transparent;display:flex;align-items:center;gap:6px}
+.tabs button::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--g)}
+.tabs button[aria-selected="true"]{color:var(--g);background:var(--g-bg);border-bottom-color:var(--g)}
+.panel{background:var(--g-bg);border-radius:0 0 16px 16px;padding:12px;border-top:3px solid var(--g)}
+.panel h2.subhead{color:var(--g)}
+.panel .list{border-color:color-mix(in srgb,var(--g) 22%,var(--line))}
+.panel .pick,.panel .addform input,.panel .repform input,.panel .notes input,.panel .notes textarea{border-color:color-mix(in srgb,var(--g) 25%,var(--line))}
+.needles li.now .r{color:var(--g)}
+.panel .stat{border-color:color-mix(in srgb,var(--g) 22%,var(--line))}
+.panel .stat b{color:var(--g)}
+.modlink{color:var(--g)}
+.rem .r{color:var(--g)}
+.rem.past .r{color:inherit}
+.proj.current{background:var(--g-bg)}
+.proj.current .name::after{color:var(--g)}
+@media (max-width:420px),(min-width:700px) and (max-width:1023px){.settings{grid-template-columns:1fr 1fr}.settings label.full{grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){.row,.fill,.plus{transition:none;animation:none}}
 </style>
 </head>
@@ -198,22 +263,26 @@ body.locked header,body.locked main,body.locked footer form,body.locked .info{op
 </header>
 
 <section class="wrap top">
+ <div class="grp g-row rowcard">
   <div class="readout">
     <div>
       <div class="label">Rang</div>
       <div id="row" class="row empty">0</div>
     </div>
-    <button id="plus" class="plus" type="button" aria-label="Rang suivant">+1<small>RANG</small></button>
+    <button id="plus" class="plus g-row" type="button" aria-label="Rang suivant">+1<small>RANG</small></button>
   </div>
-  <div class="info">
     <div id="side" class="side" hidden></div>
     <div id="motif" class="motif" hidden></div>
     <div id="progress" class="progress" hidden><div class="track"><div id="fill" class="fill"></div></div><span id="progressText"></span></div>
-    <div id="alerts" class="alert" hidden></div>
-    <div id="upcoming" class="upcoming" hidden></div>
-    <div id="pace" class="pace" hidden></div>
     <div id="warn" class="warn" hidden></div>
-    <div id="c2" class="c2" hidden>
+ </div>
+ <div class="info">
+    <div class="grp g-rem auto">
+      <div id="alerts" class="alert" hidden></div>
+      <div id="upcoming" class="upcoming" hidden></div>
+    </div>
+    <div class="grp g-pace auto slim"><div id="pace" class="pace" hidden></div></div>
+    <div id="c2" class="c2 grp g-c2" hidden>
       <input id="c2label" aria-label="Nom du deuxième compteur" placeholder="Deuxième compteur">
       <button id="c2minus" type="button" aria-label="Deuxième compteur moins un">−1</button>
       <span id="c2val" class="val">0</span>
@@ -221,13 +290,14 @@ body.locked header,body.locked main,body.locked footer form,body.locked .info{op
       <button id="c2reset" class="small" type="button" aria-label="Remettre le deuxième compteur à zéro">↺ 0</button>
       <button id="c2close" class="small" type="button" aria-label="Retirer le deuxième compteur">×</button>
     </div>
-    <button id="c2add" class="ghost addc2" type="button">+ Deuxième compteur</button>
-  </div>
+    <button id="c2add" class="ghost addc2 g-c2" type="button">+ Deuxième compteur</button>
+ </div>
 </section>
 
 <main class="wrap">
   <section class="pinned">
-    <h2>Réglages</h2>
+   <div class="grp g-row">
+    <h2>Comptage</h2>
     <div class="settings">
       <label for="rep">Motif (rangs)<input id="rep" type="number" inputmode="numeric" min="0" placeholder="ex. 8"></label>
       <label for="goal">Objectif (rangs)<input id="goal" type="number" inputmode="numeric" min="0" placeholder="ex. 120"></label>
@@ -235,35 +305,42 @@ body.locked header,body.locked main,body.locked footer form,body.locked .info{op
         <select id="sideSel">
           <option value="endroit">sur l’endroit</option>
           <option value="envers">sur l’envers</option>
-          <option value="rond">en rond (pas d’envers)</option>
+          <option value="rond">en rond</option>
         </select></label>
-      <p id="settingsInfo" class="setinfo" hidden></p>
+    </div>
+    <div class="infoline"><p id="settingsInfo" class="setinfo" hidden></p><button id="undo" class="ghost" type="button">↶ Annuler le dernier</button></div>
+   </div>
+   <div class="grp g-app">
+    <h2>Voix et protection</h2>
+    <div class="appgrid">
+     <div class="settings">
       <label class="toggle" for="voice"><input id="voice" type="checkbox"> Lire le numéro du rang à voix haute</label>
       <label class="toggle" for="guard"><input id="guard" type="checkbox"> Ignorer un 2ᵉ toucher +1 dans les 3 secondes</label>
     </div>
-    <div class="tools">
+     <div class="tools col">
       <button id="testVoice" class="ghost" type="button">Tester la voix</button>
-      <button id="undo" class="ghost" type="button">Annuler le dernier</button>
       <button id="lock" class="ghost" type="button">🔒 Verrouiller</button>
+     </div>
     </div>
+   </div>
   </section>
 
   <nav class="tabs" role="tablist" aria-label="Sections">
-    <button type="button" role="tab" data-tab="rem">Rappels</button>
-    <button type="button" role="tab" data-tab="notes">Notes</button>
-    <button type="button" role="tab" data-tab="hist">Historique</button>
-    <button type="button" role="tab" data-tab="pace">Rythme</button>
-    <button type="button" role="tab" data-tab="projects">Tricots</button>
-    <button type="button" role="tab" data-tab="help">Aide</button>
+    <button type="button" role="tab" class="g-rem" data-tab="rem">Rappels</button>
+    <button type="button" role="tab" class="g-notes" data-tab="notes">Notes</button>
+    <button type="button" role="tab" class="g-row" data-tab="hist">Historique</button>
+    <button type="button" role="tab" class="g-pace" data-tab="pace">Rythme</button>
+    <button type="button" role="tab" class="g-app" data-tab="projects">Tricots</button>
+    <button type="button" role="tab" class="g-app" data-tab="help">Aide</button>
   </nav>
 
   <section class="scroller">
-    <div class="panel" id="tab-hist" role="tabpanel">
+    <div class="panel g-row" id="tab-hist" role="tabpanel">
       <ul id="log" class="list log"></ul>
       <p id="logEmpty" class="empty-note">Aucun rang noté pour ce tricot. Touche <b>+1</b> à la fin de ton premier rang.</p>
     </div>
 
-    <div class="panel" id="tab-rem" role="tabpanel" hidden>
+    <div class="panel g-rem" id="tab-rem" role="tabpanel" hidden>
       <select id="remPick" class="pick" aria-label="Rappels courants"></select>
       <form id="remForm" class="addform" autocomplete="off">
         <input id="remRow" type="number" inputmode="numeric" min="1" placeholder="Rang" aria-label="Rang du rappel">
@@ -284,7 +361,7 @@ body.locked header,body.locked main,body.locked footer form,body.locked .info{op
       <p id="remEmpty" class="empty-note">Aucun rappel. Ajoute un rang et une consigne : l’app te la lira juste avant de tricoter ce rang.</p>
     </div>
 
-    <div class="panel" id="tab-notes" role="tabpanel" hidden>
+    <div class="panel g-notes" id="tab-notes" role="tabpanel" hidden>
       <div class="notes">
         <div class="full needles">
           <span class="nlabel">Aiguilles</span>
@@ -304,7 +381,7 @@ body.locked header,body.locked main,body.locked footer form,body.locked .info{op
       <p class="help">Les notes sont propres à chaque tricot et s’enregistrent au fur et à mesure.</p>
     </div>
 
-    <div class="panel" id="tab-pace" role="tabpanel" hidden>
+    <div class="panel g-pace" id="tab-pace" role="tabpanel" hidden>
       <div class="stats">
         <div class="stat"><span>Temps de tricot</span><b id="stTotal">–</b></div>
         <div class="stat"><span>Aujourd’hui</span><b id="stToday">–</b></div>
@@ -317,7 +394,7 @@ body.locked header,body.locked main,body.locked footer form,body.locked .info{op
       <p class="help">Calculé à partir de l’heure de chaque +1. Les pauses de plus de 20 minutes entre deux rangs ne comptent pas.</p>
     </div>
 
-    <div class="panel" id="tab-projects" role="tabpanel" hidden>
+    <div class="panel g-app" id="tab-projects" role="tabpanel" hidden>
       <div class="tools">
         <button id="newProject" class="ghost primary" type="button">+ Nouveau tricot</button>
         <button id="delProject" class="ghost" type="button">Supprimer ce tricot</button>
@@ -334,7 +411,7 @@ body.locked header,body.locked main,body.locked footer form,body.locked .info{op
       <p class="help">L’export crée un fichier <b>.json</b> (dans Fichiers › Téléchargements sur iPad) avec tous les tricots, rangs, rappels et notes. Garde-le ailleurs (iCloud, e-mail) : si Safari efface ses données, tu pourras tout réimporter. L’import <b>remplace</b> les tricots actuels.</p>
     </div>
 
-    <div class="panel" id="tab-help" role="tabpanel" hidden>
+    <div class="panel g-app" id="tab-help" role="tabpanel" hidden>
       <p class="help">Touche <b>+1</b> à la fin de chaque rang : le numéro est noté et lu à voix haute.<br>
         Une erreur ? Touche <b>Annuler le dernier</b>, ou la croix à côté du rang dans l’historique. Pour reprendre à un rang précis, tape son numéro en bas puis <b>OK</b>.<br>
         <b>Motif</b> : nombre de rangs avant que le motif se répète (affiche « Rang 3 / 8 du motif »). <b>Objectif</b> : nombre total de rangs (barre de progression et message vocal quand il est atteint).<br>
@@ -351,7 +428,7 @@ body.locked header,body.locked main,body.locked footer form,body.locked .info{op
   </section>
 </main>
 
-<button id="unlock" class="unlock" type="button" hidden><span class="bar"></span><span class="lbl">🔒 Maintenir pour déverrouiller</span></button>
+<button id="unlock" class="unlock" type="button" hidden><span class="ubar"></span><span class="lbl">🔒 Maintenir pour déverrouiller</span></button>
 <footer class="wrap">
   <div class="bar">
     <form id="form" class="goto" autocomplete="off">
@@ -364,7 +441,7 @@ body.locked header,body.locked main,body.locked footer form,body.locked .info{op
 
 <script>
 /* Version de l’app : à augmenter à chaque changement (et à noter dans le README) */
-const APP_VERSION = "29";
+const APP_VERSION = "30";
 const APP_DATE = "7 déc. 2026";
 const $ = id => document.getElementById(id);
 

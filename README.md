@@ -16,6 +16,7 @@ Le numéro de version s'affiche en haut de l'écran (ex. « v5 »). S'il ne corr
 
 | Version | Date | Changements |
 |---|---|---|
+| v30 | 7 déc. 2026 | Mise en page en groupes de couleur : violet = comptage, orange = rappels, vert = notes, bleu = rythme, rose = 2ᵉ compteur, gris = voix/protection et tricots ; onglets et cartes assortis |
 | v29 | 7 déc. 2026 | Onglets : « Notes » juste après « Rappels » |
 | v28 | 7 déc. 2026 | Notes : historique des aiguilles (rang de chaque changement, aiguilles actuelles en évidence, changement prévu = rappel) |
 | v27 | 7 déc. 2026 | Onglets : « Rappels » en premier (ouvert par défaut pour un nouveau départ) |
