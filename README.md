@@ -10,3 +10,15 @@ Compteur de rangs de tricot à la voix, pensé pour l'iPad et l'iPhone.
 - Les données restent dans le navigateur du téléphone.
 
 Ouvrir la page dans **Safari** (le micro demande une adresse HTTPS, par exemple GitHub Pages).
+
+## Versions
+
+Le numéro de version s'affiche en haut de l'écran (ex. « v5 »). S'il ne correspond pas à la dernière version ci-dessous, touche ce numéro : l'app cherche la dernière version et la charge. Quand une mise à jour est disponible, le bouton devient « Mettre à jour ».
+
+| Version | Date | Changements |
+|---|---|---|
+| v5 | 7 déc. 2026 | Numéro de version affiché dans l'app, bouton de mise à jour |
+| v4 | 7 déc. 2026 | Micro plus fiable sur iPad : reprise au toucher, corrections, doublons ignorés |
+| v3 | 7 déc. 2026 | Lecture du numéro du rang à voix haute |
+| v2 | 30 nov. 2026 | Mise en page adaptée à l'iPad |
+| v1 | 30 nov. 2026 | Première version : compteur de rangs à la voix |

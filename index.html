@@ -32,6 +32,8 @@ body{
 
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:12px 0}
 #project{flex:1;min-width:0;font-family:var(--font-display);font-size:17px;font-weight:700;border:0;background:none;color:var(--ink);padding:4px 0;border-radius:6px}
+.version{flex:none;font:inherit;font-size:13px;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-variant-numeric:tabular-nums;cursor:pointer;white-space:nowrap}
+.version.new{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
 .status{flex:none;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--line)}
 .listening .dot{background:var(--hot);animation:pulse 1.2s infinite}
@@ -117,6 +119,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 <body>
 <header class="wrap">
   <input id="project" aria-label="Nom du tricot" placeholder="Mon tricot">
+  <button id="version" class="version" type="button"></button>
   <div class="status"><span class="dot"></span><span id="statusText">Micro coupé</span></div>
 </header>
 
@@ -172,6 +175,44 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 </footer>
 
 <script>
+/* Version de l’app : à augmenter à chaque changement (et à noter dans le README) */
+const APP_VERSION = "5";
+const APP_DATE = "7 déc. 2026";
+
+/* ---------- Mise à jour ---------- */
+const verBtn = document.getElementById("version");
+let newerVersion = null;
+function showVersion(msg){
+  verBtn.classList.toggle("new", !!newerVersion);
+  verBtn.textContent = msg || (newerVersion ? "Mettre à jour (v" + newerVersion + ")" : "v" + APP_VERSION + " ↻");
+  verBtn.setAttribute("aria-label", newerVersion ? "Mettre à jour vers la version " + newerVersion : "Version " + APP_VERSION + " du " + APP_DATE + ". Vérifier les mises à jour");
+}
+async function latestVersion(){ // lit la version publiée sur le site, sans passer par le cache
+  const r = await fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" });
+  const m = (await r.text()).match(/const APP_VERSION = "([^"]+)"/);
+  return m ? m[1] : null;
+}
+const isNewer = v => v && parseFloat(v) > parseFloat(APP_VERSION);
+function reloadFresh(){ location.replace(location.pathname + "?v=" + Date.now() + location.hash); }
+async function checkUpdate(){
+  try { const v = await latestVersion(); newerVersion = isNewer(v) ? v : null; } catch(e){}
+  showVersion();
+}
+verBtn.addEventListener("click", async () => {
+  if (newerVersion) return reloadFresh();
+  showVersion("Vérification…");
+  try {
+    const v = await latestVersion();
+    if (isNewer(v)){ showVersion("Mise à jour…"); return reloadFresh(); }
+    showVersion("À jour (v" + APP_VERSION + ")"); setTimeout(() => showVersion(), 2500);
+  } catch(e){ showVersion("Hors ligne"); setTimeout(() => showVersion(), 2500); }
+});
+showVersion();
+if (location.protocol.startsWith("http")){
+  checkUpdate();
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkUpdate(); });
+  if (/[?&]v=\d/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); // adresse propre après mise à jour
+}
 /* ---------- Nombres en français (y compris septante / huitante / nonante) ---------- */
 const WORDS = {
   "zéro":0, zero:0, un:1, une:1, deux:2, trois:3, quatre:4, cinq:5, six:6, sept:7, huit:8, neuf:9,
