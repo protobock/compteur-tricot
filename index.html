@@ -88,6 +88,12 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:2px}
 .stat span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
 .stat b{font-family:var(--font-display);font-size:22px;font-variant-numeric:tabular-nums}
+.notes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.notes label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.notes .full{grid-column:1/-1}
+.notes input,.notes textarea{font:inherit;font-size:16px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);width:100%}
+.notes textarea{min-height:10em;resize:vertical;line-height:1.45}
+.modlink{font-size:14px;color:var(--accent);font-weight:600;word-break:break-all}
 .days li{justify-content:space-between}
 .days .d{font-weight:600}
 .days .m{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
@@ -231,6 +237,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   <nav class="tabs" role="tablist" aria-label="Sections">
     <button type="button" role="tab" data-tab="hist">Historique</button>
     <button type="button" role="tab" data-tab="rem">Rappels</button>
+    <button type="button" role="tab" data-tab="notes">Notes</button>
     <button type="button" role="tab" data-tab="pace">Rythme</button>
     <button type="button" role="tab" data-tab="projects">Tricots</button>
     <button type="button" role="tab" data-tab="help">Aide</button>
@@ -259,6 +266,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       </form>
       <ul id="repList" class="list"></ul>
       <p id="remEmpty" class="empty-note">Aucun rappel. Ajoute un rang et une consigne : l’app te la lira juste avant de tricoter ce rang.</p>
+    </div>
+
+    <div class="panel" id="tab-notes" role="tabpanel" hidden>
+      <div class="notes">
+        <label for="nNeedles">Aiguilles<input id="nNeedles" data-note="needles" placeholder="ex. 4 mm circulaires"></label>
+        <label for="nYarn">Laine<input id="nYarn" data-note="yarn" placeholder="ex. mérinos, 6 pelotes"></label>
+        <label for="nSize">Taille<input id="nSize" data-note="size" placeholder="ex. M"></label>
+        <label for="nPattern">Lien du modèle<input id="nPattern" data-note="pattern" type="url" inputmode="url" placeholder="https://…"></label>
+        <a id="nLink" class="modlink full" target="_blank" rel="noopener" hidden>Ouvrir le modèle</a>
+        <label for="nText" class="full">Notes<textarea id="nText" data-note="text" placeholder="Remarques, modifications du modèle, échantillon…"></textarea></label>
+      </div>
+      <p class="help">Les notes sont propres à chaque tricot et s’enregistrent au fur et à mesure.</p>
     </div>
 
     <div class="panel" id="tab-pace" role="tabpanel" hidden>
@@ -291,6 +310,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <b>Rappels</b> : une consigne liée à un rang (« rang 40 : diminuer »), ou répétée (« tous les 6 rangs dès le rang 10 »), lue à voix haute et affichée quand tu finis le rang d’avant, pour l’avoir sous les yeux en tricotant ce rang.<br>
         <b>Deuxième compteur</b> : un petit compteur indépendant (torsades, augmentations…), sous le grand numéro. ↺ 0 le remet à zéro (deux touchers).<br>
         <b>Rythme</b> : temps passé, durée moyenne d’un rang et temps restant jusqu’à l’objectif, calculés à partir de l’heure de chaque +1.<br>
+        <b>Notes</b> : aiguilles, laine, taille, lien du modèle et remarques, pour chaque tricot.<br>
         <b>Tricots</b> : un compteur par ouvrage (dos, manches…).<br>
         L’écran reste allumé tant que l’app est ouverte. Les données restent dans Safari, sur cet appareil.</p>
     </div>
@@ -309,7 +329,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 <script>
 /* Version de l’app : à augmenter à chaque changement (et à noter dans le README) */
-const APP_VERSION = "22";
+const APP_VERSION = "23";
 const APP_DATE = "7 déc. 2026";
 const $ = id => document.getElementById(id);
 
@@ -533,7 +553,7 @@ function render(flash){
     if (document.activeElement !== $("c2label")) $("c2label").value = c2.label || "";
   }
 
-  renderLog(); renderReminders(); renderPace(st, row, goal); renderProjects(); renderTabs();
+  renderLog(); renderReminders(); renderNotes(); renderPace(st, row, goal); renderProjects(); renderTabs();
 }
 
 function renderLog(){
@@ -604,6 +624,19 @@ $("remForm").addEventListener("submit", ev => {
   $("remRow").value = ""; $("remText").value = ""; save(); render();
   hint("Rappel ajouté pour le rang " + row + ".");
 });
+
+/* Notes du tricot */
+function renderNotes(){
+  const n = P().notes || {};
+  document.querySelectorAll("[data-note]").forEach(el => { if (document.activeElement !== el) el.value = n[el.dataset.note] || ""; });
+  const url = (n.pattern || "").trim(), a = $("nLink");
+  const ok = /^https:\/\/\S+$/i.test(url);
+  a.hidden = !ok; if (ok){ a.href = url; a.textContent = "Ouvrir le modèle ↗"; }
+}
+document.querySelectorAll("[data-note]").forEach(el => el.addEventListener("input", () => {
+  const p = P(); (p.notes = p.notes || {})[el.dataset.note] = el.value; save();
+  if (el.dataset.note === "pattern") renderNotes();
+}));
 
 function renderPace(st, row, goal){
   $("stTotal").textContent = st.total ? fmtDur(st.total) : "–";
