@@ -314,6 +314,14 @@ body.locked header,body.locked main,body.locked footer form,body.locked .info{op
       </div>
       <ul id="projects" class="list"></ul>
       <p class="help">Chaque tricot garde ses rangs, son motif et son objectif. Touche un tricot pour l’ouvrir ; son nom se change en haut de l’écran.</p>
+      <h2 class="subhead">Sauvegarde</h2>
+      <div class="tools">
+        <button id="exportBtn" class="ghost" type="button">⬇︎ Exporter tous les tricots</button>
+        <button id="importBtn" class="ghost" type="button">⬆︎ Importer une sauvegarde</button>
+        <input id="importFile" type="file" accept=".json,application/json" hidden>
+      </div>
+      <button id="importOk" class="ghost danger" type="button" hidden></button>
+      <p class="help">L’export crée un fichier <b>.json</b> (dans Fichiers › Téléchargements sur iPad) avec tous les tricots, rangs, rappels et notes. Garde-le ailleurs (iCloud, e-mail) : si Safari efface ses données, tu pourras tout réimporter. L’import <b>remplace</b> les tricots actuels.</p>
     </div>
 
     <div class="panel" id="tab-help" role="tabpanel" hidden>
@@ -325,6 +333,7 @@ body.locked header,body.locked main,body.locked footer form,body.locked .info{op
         <b>Deuxième compteur</b> : un petit compteur indépendant (torsades, augmentations…), sous le grand numéro. ↺ 0 le remet à zéro (deux touchers).<br>
         <b>Rythme</b> : temps passé, durée moyenne d’un rang et temps restant jusqu’à l’objectif, calculés à partir de l’heure de chaque +1.<br>
         <b>Protection</b> : un 2ᵉ toucher sur +1 moins de 3 s après le précédent est ignoré (option dans les réglages). 🔒 Verrouiller bloque tout sauf +1 ; garde le doigt 1 seconde sur le bouton en bas pour déverrouiller.<br>
+        <b>Sauvegarde</b> (onglet Tricots) : exporte un fichier avec tous tes tricots, et réimporte-le si besoin.<br>
         <b>Notes</b> : aiguilles, laine, taille, lien du modèle et remarques, pour chaque tricot.<br>
         <b>Tricots</b> : un compteur par ouvrage (dos, manches…).<br>
         L’écran reste allumé tant que l’app est ouverte. Les données restent dans Safari, sur cet appareil.</p>
@@ -345,7 +354,7 @@ body.locked header,body.locked main,body.locked footer form,body.locked .info{op
 
 <script>
 /* Version de l’app : à augmenter à chaque changement (et à noter dans le README) */
-const APP_VERSION = "25";
+const APP_VERSION = "26";
 const APP_DATE = "7 déc. 2026";
 const $ = id => document.getElementById(id);
 
@@ -787,6 +796,46 @@ function c2step(d){
 }
 $("c2plus").onclick = () => c2step(1);
 $("c2minus").onclick = () => c2step(-1);
+/* Sauvegarde */
+$("exportBtn").onclick = () => {
+  const d = new Date(), pad = n => String(n).padStart(2, "0");
+  const name = `tricots-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.json`;
+  const blob = new Blob([JSON.stringify({ app: "compteur-tricot", version: APP_VERSION, saved: d.toISOString(), db }, null, 1)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  hint("Sauvegarde exportée : " + name);
+};
+let pendingImport = null;
+function checkBackup(o){
+  const d = o && o.db ? o.db : o;
+  if (!d || !Array.isArray(d.projects) || !d.projects.length) return null;
+  for (const p of d.projects){
+    if (!p || typeof p !== "object" || !Array.isArray(p.entries)) return null;
+    if (!p.entries.every(e => e && typeof e.v === "number")) return null;
+    if (!p.id) p.id = uid();
+  }
+  if (!d.projects.some(p => p.id === d.current)) d.current = d.projects[0].id;
+  return d;
+}
+$("importBtn").onclick = () => { $("importFile").value = ""; $("importFile").click(); };
+$("importFile").addEventListener("change", e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    let d = null; try { d = checkBackup(JSON.parse(r.result)); } catch(_){}
+    const b = $("importOk");
+    if (!d){ pendingImport = null; b.hidden = true; hint("Ce fichier n’est pas une sauvegarde du compteur.", true); return; }
+    pendingImport = d; const n = d.projects.length;
+    b.textContent = `Remplacer mes ${db.projects.length} tricot${db.projects.length > 1 ? "s" : ""} par ${n > 1 ? "les " + n + " tricots" : "celui"} du fichier`;
+    b.hidden = false; hint("Fichier valable. Touche le bouton rouge pour confirmer l’import.");
+  };
+  r.readAsText(f);
+});
+$("importOk").onclick = () => {
+  if (!pendingImport) return;
+  db = pendingImport; pendingImport = null; $("importOk").hidden = true;
+  save(); render(); hint("Sauvegarde importée.");
+};
 function armed(btn, label, run){ // deux touchers pour confirmer
   if (btn._armed){ clearTimeout(btn._armed); btn._armed = null; btn.textContent = btn._label; btn.classList.remove("danger"); run(); return; }
   btn._label = btn.textContent; btn.textContent = label; btn.classList.add("danger");
