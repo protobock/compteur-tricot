@@ -195,7 +195,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 
 <script>
 /* Version de l’app : à augmenter à chaque changement (et à noter dans le README) */
-const APP_VERSION = "9";
+const APP_VERSION = "10";
 const APP_DATE = "7 déc. 2026";
 
 /* ---------- Mise à jour ---------- */
@@ -421,8 +421,10 @@ function unlockTTS(){ // iOS : la première lecture doit partir d'un toucher
   try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; TTS.speak(u); } catch(e){}
 }
 
-/* Lecture du numéro. Sur iPad, rouvrir le micro pendant que la voix parle coupe la voix.
-   Donc : on arrête l'écoute, on lit le numéro en entier, puis on relance l'écoute. */
+/* Lecture du numéro (fonctionnement de la v7, qui marchait dans Safari) :
+   la voix parle pendant que le micro reste ouvert. Ensuite seulement, on renouvelle l'écoute,
+   car iOS peut rendre le micro sourd pendant que l'app parle.
+   Pour ne pas couper la voix : aucune relance du micro tant qu'elle parle, et une pause après. */
 let speakJob = 0, afterMicStops = null;
 function announce(){
   if (!TTS || state.voice === false) return;
@@ -430,30 +432,27 @@ function announce(){
   const job = ++speakJob;
   speaking = true;
   diag("lecture : " + current());
-  const go = () => { if (job === speakJob) speakNow(job); };
-  if (wanted && rec && (recOn || starting)){
-    // on lâche l'écoute en cours sans attendre qu'iOS confirme l'arrêt (il ne le fait pas toujours)
-    const old = rec; rec = null; recOn = false; starting = false;
-    try { old.abort(); } catch(e){}
-    setTimeout(go, 300);
-  } else go();
-}
-function speakNow(job){
   const wasBusy = TTS.speaking || TTS.pending;
   if (wasBusy) TTS.cancel();
   const u = makeUtterance(String(current()));
   let ended = false;
   const done = () => {
     if (ended || job !== speakJob) return; ended = true;
-    speaking = false; muteUntil = Date.now() + 700;
     diag("fin de lecture");
-    if (wanted && !recOn) setTimeout(() => { if (wanted && !recOn && !speaking) startRec(); }, 250);
+    setTimeout(() => {
+      if (job !== speakJob) return;
+      speaking = false; muteUntil = Date.now() + 500;
+      if (!wanted) return;
+      // écoute neuve après la lecture
+      if (rec && (recOn || starting)){ const old = rec; rec = null; recOn = false; starting = false; try { old.abort(); } catch(e){} }
+      setTimeout(() => { if (wanted && !recOn && !speaking) startRec(); }, 300);
+    }, 500);
   };
   u.onend = done;
   u.onerror = e => { diag("erreur de voix : " + (e.error || "?")); done(); };
   setTimeout(done, 6000); // filet de sécurité si iOS ne signale pas la fin
-  // petit délai : laisse iOS rendre le haut-parleur après l'arrêt du micro (et évite un bug de Safari après cancel())
-  setTimeout(() => { if (job === speakJob) TTS.speak(u); }, 250);
+  if (wasBusy) setTimeout(() => { if (job === speakJob) TTS.speak(u); }, 150); // Safari perd parfois une lecture lancée juste après cancel()
+  else TTS.speak(u);
 }
 function makeUtterance(text){
   const u = new SpeechSynthesisUtterance(text);
