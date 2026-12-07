@@ -60,6 +60,15 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .side b{font-family:var(--font-display);font-size:15px;letter-spacing:.06em;padding:4px 10px;border-radius:8px}
 .side b.endroit{background:var(--note-bg);color:var(--note)}
 .side b.envers{background:var(--ink);color:var(--bg)}
+.alert{background:var(--accent);color:var(--accent-ink);border-radius:12px;padding:10px 14px;font-size:17px;font-weight:700;display:grid;gap:4px}
+.alert small{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+.upcoming{font-size:14px;color:var(--muted)}
+.upcoming b{color:var(--ink)}
+.addform{display:grid;grid-template-columns:5.5em 1fr auto;gap:8px}
+.addform input{font:inherit;font-size:16px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);min-width:0}
+.rem .r{font-family:var(--font-display);font-weight:800;min-width:5.5em;white-space:nowrap}
+.rem .txt{flex:1;min-width:0}
+.rem.past{opacity:.55}
 .warn{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:8px 10px;font-size:14px;font-weight:600}
 
 main{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding-block:8px 12px;overflow:hidden}
@@ -127,6 +136,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .progress{font-size:16px}.track{height:12px;border-radius:6px}
   .warn{font-size:17px;padding:12px 14px}
   .side{font-size:18px}.side b{font-size:18px}
+  .alert{font-size:22px;padding:14px 18px}.upcoming{font-size:16px}
   .bar{max-width:760px;margin-inline:auto}
 }
 @media (prefers-reduced-motion:reduce){.row,.fill,.plus{transition:none;animation:none}}
@@ -150,6 +160,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     <div id="side" class="side" hidden></div>
     <div id="motif" class="motif" hidden></div>
     <div id="progress" class="progress" hidden><div class="track"><div id="fill" class="fill"></div></div><span id="progressText"></span></div>
+    <div id="alerts" class="alert" hidden></div>
+    <div id="upcoming" class="upcoming" hidden></div>
     <div id="warn" class="warn" hidden></div>
   </div>
 </section>
@@ -177,6 +189,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
   <nav class="tabs" role="tablist" aria-label="Sections">
     <button type="button" role="tab" data-tab="hist">Historique</button>
+    <button type="button" role="tab" data-tab="rem">Rappels</button>
     <button type="button" role="tab" data-tab="projects">Tricots</button>
     <button type="button" role="tab" data-tab="help">Aide</button>
   </nav>
@@ -185,6 +198,16 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     <div class="panel" id="tab-hist" role="tabpanel">
       <ul id="log" class="list log"></ul>
       <p id="logEmpty" class="empty-note">Aucun rang noté pour ce tricot. Touche <b>+1</b> à la fin de ton premier rang.</p>
+    </div>
+
+    <div class="panel" id="tab-rem" role="tabpanel" hidden>
+      <form id="remForm" class="addform" autocomplete="off">
+        <input id="remRow" type="number" inputmode="numeric" min="1" placeholder="Rang" aria-label="Rang du rappel">
+        <input id="remText" placeholder="ex. commencer les diminutions" aria-label="Texte du rappel">
+        <button class="ghost primary" type="submit">Ajouter</button>
+      </form>
+      <ul id="remList" class="list"></ul>
+      <p id="remEmpty" class="empty-note">Aucun rappel. Ajoute un rang et une consigne : l’app te la lira juste avant de tricoter ce rang.</p>
     </div>
 
     <div class="panel" id="tab-projects" role="tabpanel" hidden>
@@ -201,6 +224,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         Une erreur ? Touche <b>Annuler le dernier</b>, ou la croix à côté du rang dans l’historique. Pour reprendre à un rang précis, tape son numéro en bas puis <b>OK</b>.<br>
         <b>Motif</b> : nombre de rangs avant que le motif se répète (affiche « Rang 3 / 8 du motif »). <b>Objectif</b> : nombre total de rangs (barre de progression et message vocal quand il est atteint).<br>
         <b>Rang 1 tricoté</b> : indique si le rang 1 est sur l’endroit ou l’envers ; l’app affiche alors le côté du prochain rang. Choisis « en rond » pour un tricot circulaire.<br>
+        <b>Rappels</b> : une consigne liée à un rang (« rang 40 : diminuer »), lue à voix haute et affichée quand tu finis le rang d’avant, pour l’avoir sous les yeux en tricotant ce rang.<br>
         <b>Tricots</b> : un compteur par ouvrage (dos, manches…).<br>
         L’écran reste allumé tant que l’app est ouverte. Les données restent dans Safari, sur cet appareil.</p>
     </div>
@@ -219,7 +243,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 <script>
 /* Version de l’app : à augmenter à chaque changement (et à noter dans le README) */
-const APP_VERSION = "18";
+const APP_VERSION = "19";
 const APP_DATE = "7 déc. 2026";
 const $ = id => document.getElementById(id);
 
@@ -302,6 +326,19 @@ const P = () => db.projects.find(p => p.id === db.current);
 const current = () => { const E = P().entries; return E.length ? E[E.length-1].v : 0; };
 const projName = p => p.name || "Tricot sans nom";
 
+/* Rappels : consigne pour un rang, donnée quand on vient de finir le rang d'avant
+   (le grand numéro est le dernier rang terminé ; le rappel du rang 40 arrive à la fin du rang 39) */
+function remindersFor(nextRow){
+  const p = P(), out = [];
+  for (const r of (p.reminders || [])) if (r.row === nextRow) out.push(r.text);
+  return out;
+}
+function nextReminder(nextRow){
+  const p = P(); let best = null;
+  for (const r of (p.reminders || [])) if (r.row > nextRow && (!best || r.row < best.row)) best = { row: r.row, text: r.text };
+  return best;
+}
+
 function apply(action){
   const E = P().entries;
   if (action === "undo"){ if (!E.length) return; E.pop(); }
@@ -353,6 +390,20 @@ function render(flash){
     $("progressText").textContent = row >= goal ? "Objectif atteint (" + goal + ")" : "encore " + (goal - row) + " / " + goal;
   } else $("progress").hidden = true;
 
+  // rappels du rang en cours et prochain rappel
+  const now = remindersFor(row + 1), al = $("alerts");
+  al.hidden = !now.length; al.textContent = "";
+  if (now.length){
+    const sm = document.createElement("small"); sm.textContent = "Rappel pour le rang " + (row + 1) + " (le prochain)"; al.append(sm);
+    now.forEach(t => { const d = document.createElement("div"); d.textContent = t; al.append(d); });
+  }
+  const nx = nextReminder(row + 1), up = $("upcoming");
+  up.hidden = !nx; up.textContent = "";
+  if (nx){
+    const b = document.createElement("b"); b.textContent = "rang " + nx.row;
+    up.append(document.createTextNode("Prochain rappel : "), b, document.createTextNode(" (dans " + (nx.row - row - 1) + (nx.row - row - 1 > 1 ? " rangs" : " rang") + ") · " + nx.text));
+  }
+
   // rang sauté ou répété ?
   const w = $("warn");
   if (E.length >= 2){
@@ -368,7 +419,7 @@ function render(flash){
   $("sideSel").value = p.side || "endroit";
   $("voice").checked = db.voice !== false;
 
-  renderLog(); renderProjects(); renderTabs();
+  renderLog(); renderReminders(); renderProjects(); renderTabs();
 }
 
 function renderLog(){
@@ -392,6 +443,29 @@ function renderLog(){
   log.hidden = !E.length;
   $("logEmpty").hidden = !!E.length;
 }
+
+function renderReminders(){
+  const p = P(), ul = $("remList"), row = current(); ul.textContent = "";
+  const list = (p.reminders || []).slice().sort((a,b) => a.row - b.row);
+  for (const r of list){
+    const li = document.createElement("li"); li.className = "rem" + (r.row <= row ? " past" : "");
+    const n = document.createElement("span"); n.className = "r"; n.textContent = "Rang " + r.row;
+    const t = document.createElement("span"); t.className = "txt"; t.textContent = r.text;
+    const x = document.createElement("button"); x.type = "button"; x.className = "x"; x.textContent = "×"; x.setAttribute("aria-label", "Supprimer le rappel du rang " + r.row);
+    x.onclick = () => { p.reminders = p.reminders.filter(o => o.id !== r.id); save(); render(); };
+    li.append(n, t, x); ul.append(li);
+  }
+  ul.hidden = !list.length; $("remEmpty").hidden = !!list.length;
+}
+$("remForm").addEventListener("submit", ev => {
+  ev.preventDefault();
+  const row = parseInt($("remRow").value, 10), text = $("remText").value.trim();
+  if (!(row > 0)){ hint("Indique le numéro du rang du rappel.", true); $("remRow").focus(); return; }
+  if (!text){ hint("Écris la consigne du rappel.", true); $("remText").focus(); return; }
+  const p = P(); (p.reminders = p.reminders || []).push({ id: uid(), row, text });
+  $("remRow").value = ""; $("remText").value = ""; save(); render();
+  hint("Rappel ajouté pour le rang " + row + ".");
+});
 
 const lastActivity = p => p.entries.length ? p.entries[p.entries.length-1].t : (p.created || 0);
 function renderProjects(){
@@ -480,8 +554,11 @@ function announce(forward){
   // objectif atteint en avançant (pas en annulant) : message dit même si la lecture des numéros est coupée
   const p = P(), goal = parseInt(p.goal,10), E = p.entries;
   const goalHit = forward && goal > 0 && current() === goal && (E.length < 2 || E[E.length-2].v < goal);
-  if (db.voice === false && !goalHit) return;
-  speak(goalHit ? current() + ". Objectif atteint, bravo !" : String(current()));
+  const extra = [];
+  if (goalHit) extra.push("Objectif atteint, bravo !");
+  if (forward) remindersFor(current() + 1).forEach(t => extra.push("Rappel pour le rang " + (current() + 1) + " : " + t));
+  if (db.voice === false && !extra.length) return;
+  speak([String(current())].concat(extra).join(". "));
 }
 $("testVoice").addEventListener("click", () => {
   if (!TTS){ hint("Ce navigateur ne sait pas lire à voix haute.", true); return; }

@@ -16,6 +16,7 @@ Le numéro de version s'affiche en haut de l'écran (ex. « v5 »). S'il ne corr
 
 | Version | Date | Changements |
 |---|---|---|
+| v19 | 7 déc. 2026 | Rappels à un rang précis : onglet « Rappels », consigne affichée et lue à la fin du rang d'avant, prochain rappel toujours indiqué |
 | v18 | 7 déc. 2026 | Endroit / envers : réglage « Rang 1 tricoté » (endroit, envers, en rond) et affichage du côté du prochain rang |
 | v17 | 7 déc. 2026 | Plusieurs tricots : onglet « Tricots » pour créer, ouvrir et supprimer des ouvrages ; onglets dans la colonne de droite ; reprise automatique du tricot existant |
 | v16 | 7 déc. 2026 | Micro abandonné : grand bouton +1, voix lue au toucher, écran toujours allumé, aide mise à jour |
