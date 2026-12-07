@@ -17,6 +17,7 @@ Le numéro de version s'affiche en haut de l'écran (ex. « v5 »). S'il ne corr
 
 | Version | Date | Changements |
 |---|---|---|
+| v13 | 7 déc. 2026 | Couleur du numéro selon l'état réel du micro (vert seulement quand il écoute vraiment) ; le bouton micro coupe toujours l'écoute |
 | v12 | 7 déc. 2026 | Retour au code de la v10 ; numéro du rang en vert quand le micro est ouvert, en rouge quand il est fermé |
 | v11 | 7 déc. 2026 | Voix plus fluide (abandonnée : plus de voix et reconnaissance bloquée sur iPad) |
 | v10 | 7 déc. 2026 | Retour au fonctionnement de la v7 pour la voix (elle parle pendant que le micro reste ouvert), sans relance du micro pendant la lecture |

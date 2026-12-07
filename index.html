@@ -44,7 +44,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .row{font-family:var(--font-display);font-weight:800;font-size:clamp(96px,34vw,170px);line-height:.88;
   font-variant-numeric:tabular-nums;letter-spacing:-.03em;transition:transform .15s,color .15s}
 .row,.row.empty{color:var(--mic-off)}
-.listening .row{color:var(--mic-on)}
+.mic-open .row{color:var(--mic-on)}
 .row.flash{transform:scale(1.06)}
 .plus{flex:none;margin-bottom:10px;width:84px;height:84px;border-radius:22px;border:2px solid var(--accent);background:var(--surface);color:var(--accent);
   font-family:var(--font-display);font-size:28px;font-weight:800;cursor:pointer;display:grid;place-items:center;line-height:1}
@@ -196,7 +196,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 
 <script>
 /* Version de l’app : à augmenter à chaque changement (et à noter dans le README) */
-const APP_VERSION = "12";
+const APP_VERSION = "13";
 const APP_DATE = "7 déc. 2026";
 
 /* ---------- Mise à jour ---------- */
@@ -407,6 +407,8 @@ function hint(msg, err){ const h = $("hint"); h.textContent = msg; h.classList.t
    le moindre toucher n'importe où sur l'écran relance le micro. */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, wanted = false, recOn = false, wakeLock = null;
+// micro réellement ouvert → numéro vert ; sinon rouge
+function setRecOn(v){ recOn = v; document.body.classList.toggle("mic-open", v); }
 let committed = {};      // index de résultat → éléments déjà pris en compte pour ce résultat
 let stableTimer = null, lastStart = 0, quickEnds = 0, lastVoice = null;
 let speaking = false, muteUntil = 0;
@@ -445,7 +447,7 @@ function announce(){
       speaking = false; muteUntil = Date.now() + 500;
       if (!wanted) return;
       // écoute neuve après la lecture
-      if (rec && (recOn || starting)){ const old = rec; rec = null; recOn = false; starting = false; try { old.abort(); } catch(e){} }
+      if (rec && (recOn || starting)){ const old = rec; rec = null; setRecOn(false); starting = false; try { old.abort(); } catch(e){} }
       setTimeout(() => { if (wanted && !recOn && !speaking) startRec(); }, 300);
     }, 500);
   };
@@ -553,7 +555,7 @@ function startRec(){
   committed = {}; lastVoice = null;
   lastStart = Date.now();
   diag("démarrage de l’écoute");
-  r.onstart = () => { diag("micro ouvert"); if (r === rec){ recOn = true; starting = false; setMicState("on"); $("heard").textContent = "Micro ouvert, parle…"; } };
+  r.onstart = () => { diag("micro ouvert"); if (r === rec){ setRecOn(true); starting = false; setMicState("on"); $("heard").textContent = "Micro ouvert, parle…"; } };
   r.onaudiostart = () => diag("audio reçu");
   r.onsoundstart = () => { diag("son détecté"); if (r === rec && !$("heard").textContent.startsWith("«")) $("heard").textContent = "J’entends du son…"; };
   r.onspeechstart = () => diag("parole détectée");
@@ -585,7 +587,7 @@ function startRec(){
   r.onend = () => {
     diag("écoute terminée");
     if (r !== rec) return;
-    recOn = false; firstStart = false; starting = false;
+    setRecOn(false); firstStart = false; starting = false;
     clearTimeout(stableTimer);
     if (!wanted){ setMicState("off"); return; }
     if (speaking) return; // la relance se fera après la lecture
@@ -619,8 +621,8 @@ async function keepAwake(){
 
 $("mic").onclick = () => {
   if (!SR){ hint("Ce navigateur ne propose pas la reconnaissance vocale. Ouvre la page dans Safari.", true); return; }
-  if (wanted && (recOn || speaking)){
-    wanted = false; recOn = false; afterMicStops = null;
+  if (wanted && micState !== "paused"){
+    wanted = false; setRecOn(false); afterMicStops = null;
     try { rec && rec.abort(); } catch(e){}
     rec = null; setMicState("off"); $("heard").textContent = "";
     try { wakeLock && wakeLock.release(); } catch(e){}
