@@ -16,6 +16,7 @@ Le numéro de version s'affiche en haut de l'écran (ex. « v5 »). S'il ne corr
 
 | Version | Date | Changements |
 |---|---|---|
+| v28 | 7 déc. 2026 | Notes : historique des aiguilles (rang de chaque changement, aiguilles actuelles en évidence, changement prévu = rappel) |
 | v27 | 7 déc. 2026 | Onglets : « Rappels » en premier (ouvert par défaut pour un nouveau départ) |
 | v26 | 7 déc. 2026 | Sauvegarde : export de tous les tricots en fichier .json et import (remplace après confirmation), dans l’onglet Tricots |
 | v25 | 7 déc. 2026 | Protection contre les touchers accidentels : 2ᵉ toucher +1 en moins de 3 s ignoré (option), bouton 🔒 Verrouiller (appui long 1 s pour déverrouiller) |

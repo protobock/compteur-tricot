@@ -92,6 +92,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .notes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .notes label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
 .notes .full{grid-column:1/-1}
+.needles{display:grid;gap:6px}.needles .nlabel{font-size:13px;color:var(--muted)}
+.needles li.now .r{color:var(--accent)}
 .notes input,.notes textarea{font:inherit;font-size:16px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);width:100%}
 .notes textarea{min-height:10em;resize:vertical;line-height:1.45}
 .modlink{font-size:14px;color:var(--accent);font-weight:600;word-break:break-all}
@@ -284,7 +286,15 @@ body.locked header,body.locked main,body.locked footer form,body.locked .info{op
 
     <div class="panel" id="tab-notes" role="tabpanel" hidden>
       <div class="notes">
-        <label for="nNeedles">Aiguilles<input id="nNeedles" data-note="needles" placeholder="ex. 4 mm circulaires"></label>
+        <div class="full needles">
+          <span class="nlabel">Aiguilles</span>
+          <ul id="needleList" class="list"></ul>
+          <form id="needleForm" class="addform" autocomplete="off">
+            <input id="needleRow" type="number" inputmode="numeric" min="1" placeholder="Rang" aria-label="À partir du rang">
+            <input id="needleText" placeholder="ex. 4 mm circulaires" aria-label="Aiguilles">
+            <button class="ghost primary" type="submit">Noter</button>
+          </form>
+        </div>
         <label for="nYarn">Laine<input id="nYarn" data-note="yarn" placeholder="ex. mérinos, 6 pelotes"></label>
         <label for="nSize">Taille<input id="nSize" data-note="size" placeholder="ex. M"></label>
         <label for="nPattern">Lien du modèle<input id="nPattern" data-note="pattern" type="url" inputmode="url" placeholder="https://…"></label>
@@ -334,7 +344,7 @@ body.locked header,body.locked main,body.locked footer form,body.locked .info{op
         <b>Rythme</b> : temps passé, durée moyenne d’un rang et temps restant jusqu’à l’objectif, calculés à partir de l’heure de chaque +1.<br>
         <b>Protection</b> : un 2ᵉ toucher sur +1 moins de 3 s après le précédent est ignoré (option dans les réglages). 🔒 Verrouiller bloque tout sauf +1 ; garde le doigt 1 seconde sur le bouton en bas pour déverrouiller.<br>
         <b>Sauvegarde</b> (onglet Tricots) : exporte un fichier avec tous tes tricots, et réimporte-le si besoin.<br>
-        <b>Notes</b> : aiguilles, laine, taille, lien du modèle et remarques, pour chaque tricot.<br>
+        <b>Notes</b> : historique des aiguilles (rang de chaque changement ; un changement prévu plus loin te sera rappelé), laine, taille, lien du modèle et remarques, pour chaque tricot.<br>
         <b>Tricots</b> : un compteur par ouvrage (dos, manches…).<br>
         L’écran reste allumé tant que l’app est ouverte. Les données restent dans Safari, sur cet appareil.</p>
     </div>
@@ -354,7 +364,7 @@ body.locked header,body.locked main,body.locked footer form,body.locked .info{op
 
 <script>
 /* Version de l’app : à augmenter à chaque changement (et à noter dans le README) */
-const APP_VERSION = "27";
+const APP_VERSION = "28";
 const APP_DATE = "7 déc. 2026";
 const $ = id => document.getElementById(id);
 
@@ -444,8 +454,17 @@ function repeatAfter(r, n){ // première occurrence strictement après le rang n
   const k = n < r.from ? r.from : r.from + (Math.floor((n - r.from) / r.every) + 1) * r.every;
   return (!r.to || k <= r.to) ? k : null;
 }
+/* Aiguilles : historique des changements ; un changement à venir sert aussi de rappel */
+function needleLog(p){
+  const n = p.notes = p.notes || {};
+  if (!Array.isArray(n.needleLog)){ n.needleLog = n.needles && n.needles.trim() ? [{ id: uid(), row: 1, text: n.needles.trim() }] : []; }
+  return n.needleLog;
+}
+function needlesAt(p, r){ let best = null; for (const e of needleLog(p)) if (e.row <= r && (!best || e.row >= best.row)) best = e; return best; }
+const needleMsg = t => "Changer d’aiguilles : " + t;
 function remindersFor(nextRow){
   const p = P(), out = [];
+  for (const e of needleLog(p)) if (e.row > 1 && e.row === nextRow) out.push(needleMsg(e.text));
   for (const r of (p.reminders || [])) if (r.row === nextRow) out.push(r.text);
   for (const r of (p.repeats || [])) if (repeatHits(r, nextRow)) out.push(r.text);
   return out;
@@ -454,6 +473,7 @@ function nextReminder(nextRow){
   const p = P(); let best = null;
   for (const r of (p.reminders || [])) if (r.row > nextRow && (!best || r.row < best.row)) best = { row: r.row, text: r.text };
   for (const r of (p.repeats || [])){ const k = repeatAfter(r, nextRow); if (k && (!best || k < best.row)) best = { row: k, text: r.text }; }
+  for (const e of needleLog(p)) if (e.row > nextRow && (!best || e.row < best.row)) best = { row: e.row, text: needleMsg(e.text) };
   return best;
 }
 
@@ -670,10 +690,31 @@ $("remForm").addEventListener("submit", ev => {
 function renderNotes(){
   const n = P().notes || {};
   document.querySelectorAll("[data-note]").forEach(el => { if (document.activeElement !== el) el.value = n[el.dataset.note] || ""; });
+  const p = P(), log = needleLog(p).slice().sort((a,b) => a.row - b.row), cur = needlesAt(p, current() + 1), ul = $("needleList");
+  ul.textContent = "";
+  for (const e of log){
+    const li = document.createElement("li"); li.className = "rem" + (e === cur ? " now" : e.row > current() + 1 ? "" : " past");
+    const r = document.createElement("span"); r.className = "r"; r.textContent = (e.row <= 1 ? "Début" : "Rang " + e.row);
+    const t = document.createElement("span"); t.className = "txt"; t.textContent = e.text + (e === cur ? " (actuelles)" : "");
+    const x = document.createElement("button"); x.type = "button"; x.className = "x"; x.textContent = "×"; x.setAttribute("aria-label", "Supprimer");
+    x.onclick = () => { p.notes.needleLog = needleLog(p).filter(o => o.id !== e.id); save(); render(); };
+    li.append(r, t, x); ul.appendChild(li);
+  }
+  $("needleRow").placeholder = String(current() + 1);
   const url = (n.pattern || "").trim(), a = $("nLink");
   const ok = /^https:\/\/\S+$/i.test(url);
   a.hidden = !ok; if (ok){ a.href = url; a.textContent = "Ouvrir le modèle ↗"; }
 }
+$("needleForm").addEventListener("submit", ev => {
+  ev.preventDefault();
+  const text = $("needleText").value.trim(), row = parseInt($("needleRow").value, 10) || (needleLog(P()).length ? current() + 1 : 1);
+  if (!text){ hint("Écris les aiguilles (ex. 4,5 mm).", true); $("needleText").focus(); return; }
+  const p = P(), log = needleLog(p);
+  const same = log.find(e => e.row === row); if (same) same.text = text; else log.push({ id: uid(), row, text });
+  p.notes.needles = (needlesAt(p, current() + 1) || {}).text || "";
+  $("needleText").value = ""; $("needleRow").value = ""; save(); render();
+  hint(row > current() + 1 ? "Changement noté pour le rang " + row + " : tu auras un rappel." : "Aiguilles notées.");
+});
 document.querySelectorAll("[data-note]").forEach(el => el.addEventListener("input", () => {
   const p = P(); (p.notes = p.notes || {})[el.dataset.note] = el.value; save();
   if (el.dataset.note === "pattern") renderNotes();
