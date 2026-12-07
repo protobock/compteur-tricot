@@ -17,7 +17,8 @@ Le numéro de version s'affiche en haut de l'écran (ex. « v5 »). S'il ne corr
 
 | Version | Date | Changements |
 |---|---|---|
-| v11 | 7 déc. 2026 | Voix plus fluide : pendant la lecture, l'app ignore ce que le micro entend (l'écho) au lieu de le traiter |
+| v12 | 7 déc. 2026 | Retour au code de la v10 ; numéro du rang en vert quand le micro est ouvert, en rouge quand il est fermé |
+| v11 | 7 déc. 2026 | Voix plus fluide (abandonnée : plus de voix et reconnaissance bloquée sur iPad) |
 | v10 | 7 déc. 2026 | Retour au fonctionnement de la v7 pour la voix (elle parle pendant que le micro reste ouvert), sans relance du micro pendant la lecture |
 | v9 | 7 déc. 2026 | Correction : le micro ne restait plus bloqué après la lecture à voix haute ; surveillance qui relance l'écoute si elle s'arrête |
 | v8 | 7 déc. 2026 | Voix plus jamais coupée (le micro s'arrête pendant la lecture puis reprend), réglages fixés en haut, seul l'historique défile, aide repliable |

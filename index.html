@@ -11,14 +11,14 @@
 /* Layout: one-screen app — the current row huge on top, motif/objectif under it, log below, mic + keyboard pinned at the bottom */
 :root{
   --bg:#f6f3f7; --surface:#ffffff; --ink:#2b2236; --muted:#6f6578; --line:#e3dce8;
-  --accent:#8a4fb8; --accent-ink:#ffffff; --hot:#c8462f; --warn:#b26a00; --warn-bg:#fff3dc;
+  --accent:#8a4fb8; --accent-ink:#ffffff; --hot:#c8462f; --warn:#b26a00; --warn-bg:#fff3dc; --mic-on:#16884a; --mic-off:#c8302a;
   --font-display: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
   --font-body: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark){
   :root{ --bg:#16121a; --surface:#211b27; --ink:#efe9f3; --muted:#a397ad; --line:#332a3b;
-    --accent:#c08ae8; --accent-ink:#1a0f22; --hot:#ff7a5c; --warn:#ffc266; --warn-bg:#3a2a10; color-scheme: dark; }
+    --accent:#c08ae8; --accent-ink:#1a0f22; --hot:#ff7a5c; --warn:#ffc266; --warn-bg:#3a2a10; --mic-on:#3ddc84; --mic-off:#ff6b5e; color-scheme: dark; }
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
@@ -43,8 +43,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .label{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:600}
 .row{font-family:var(--font-display);font-weight:800;font-size:clamp(96px,34vw,170px);line-height:.88;
   font-variant-numeric:tabular-nums;letter-spacing:-.03em;transition:transform .15s,color .15s}
-.row.flash{transform:scale(1.06);color:var(--accent)}
-.row.empty{color:var(--line)}
+.row,.row.empty{color:var(--mic-off)}
+.listening .row{color:var(--mic-on)}
+.row.flash{transform:scale(1.06)}
 .plus{flex:none;margin-bottom:10px;width:84px;height:84px;border-radius:22px;border:2px solid var(--accent);background:var(--surface);color:var(--accent);
   font-family:var(--font-display);font-size:28px;font-weight:800;cursor:pointer;display:grid;place-items:center;line-height:1}
 .plus small{display:block;font-size:11px;font-weight:600;letter-spacing:.04em}
@@ -195,7 +196,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 
 <script>
 /* Version de l’app : à augmenter à chaque changement (et à noter dans le README) */
-const APP_VERSION = "11";
+const APP_VERSION = "12";
 const APP_DATE = "7 déc. 2026";
 
 /* ---------- Mise à jour ---------- */
@@ -456,7 +457,7 @@ function announce(){
 }
 function makeUtterance(text){
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = "fr-FR"; if (frVoice) u.voice = frVoice; u.rate = 1; u.volume = 1;
+  u.lang = "fr-FR"; if (frVoice) u.voice = frVoice; u.rate = 1.05; u.volume = 1;
   u.onstart = () => diag("voix : lecture en cours");
   return u;
 }
@@ -521,13 +522,9 @@ const diagT0 = Date.now(); const diagLines = [];
 function diag(msg){
   const t = ((Date.now() - diagT0) / 1000).toFixed(1).padStart(6) + " s  ";
   diagLines.push(t + msg); if (diagLines.length > 30) diagLines.shift();
-  if ($("diag").open) drawDiag();
-}
-function drawDiag(){
   const ol = $("diagLog"); ol.textContent = "";
   diagLines.slice().reverse().forEach(l => { const li = document.createElement("li"); li.textContent = l; ol.append(li); });
 }
-$("diag").addEventListener("toggle", () => { if ($("diag").open) drawDiag(); });
 if (STANDALONE) $("standalone").hidden = false;
 $("diagMode").textContent = "v" + APP_VERSION + " · " + (STANDALONE ? "app installée (écran d’accueil)" : "navigateur") +
   " · reconnaissance : " + (window.SpeechRecognition ? "SpeechRecognition" : window.webkitSpeechRecognition ? "webkitSpeechRecognition" : "absente") +
@@ -566,7 +563,6 @@ function startRec(){
     if (r !== rec) return;
     for (let i = e.resultIndex; i < e.results.length; i++){
       const res = e.results[i], text = res[0].transcript;
-      if (speaking){ committed[i] = parseItems(text); continue; } // écho de la voix : ignoré, sans travail inutile
       diag((res.isFinal ? "compris : " : "entendu : ") + text.trim());
       $("heard").textContent = "« " + text.trim() + " »";
       quickEnds = 0;
