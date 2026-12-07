@@ -55,6 +55,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .track{flex:1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
 .fill{height:100%;background:var(--accent);width:0;transition:width .3s}
 .warn{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:8px 10px;font-size:14px;font-weight:600}
+.pausebar{background:var(--warn);color:var(--surface);border-radius:10px;padding:10px 12px;font-size:15px;font-weight:700}
+.paused .dot{background:var(--warn)}
+.paused .mic{background:var(--warn)}
 .heard{min-height:20px;font-size:14px;color:var(--muted);font-style:italic;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 
 main{flex:1;min-height:0;overflow-y:auto;display:grid;gap:18px;align-content:start;padding-block:8px 16px}
@@ -128,6 +131,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
   <div class="info">
     <div id="motif" class="motif" hidden></div>
     <div id="progress" class="progress" hidden><div class="track"><div id="fill" class="fill"></div></div><span id="progressText"></span></div>
+    <div id="pausebar" class="pausebar" hidden>Micro en pause : touche l’écran pour reprendre l’écoute</div>
     <div id="warn" class="warn" hidden></div>
     <div id="heard" class="heard"></div>
   </div>
@@ -334,12 +338,16 @@ $("clear").onclick = () => {
 
 function hint(msg, err){ const h = $("hint"); h.textContent = msg; h.classList.toggle("err", !!err); }
 
-/* ---------- Micro : reconnaissance vocale continue, sans confirmation ---------- */
+/* ---------- Micro : reconnaissance vocale continue, sans confirmation ----------
+   iOS/iPadOS refuse souvent de relancer la reconnaissance sans un toucher de l'écran.
+   Donc : on ne coupe jamais le micro nous-mêmes (pas même pendant la lecture à voix haute),
+   on tente une relance automatique, et si elle échoue on passe en « pause » :
+   le moindre toucher n'importe où sur l'écran relance le micro. */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, wanted = false, wakeLock = null;
-let committed = {};      // index de résultat → éléments déjà appliqués pour ce résultat
-let stableTimer = null;
-let recOn = false, speaking = false, muteUntil = 0;
+let rec = null, wanted = false, recOn = false, wakeLock = null;
+let committed = {};      // index de résultat → éléments déjà pris en compte pour ce résultat
+let stableTimer = null, lastStart = 0, quickEnds = 0, lastVoice = null;
+let speaking = false, muteUntil = 0;
 
 /* ---------- Lecture à voix haute ---------- */
 const TTS = "speechSynthesis" in window ? window.speechSynthesis : null;
@@ -351,101 +359,144 @@ function unlockTTS(){ // iOS : la première lecture doit partir d'un toucher
   if (!TTS || ttsUnlocked) return; ttsUnlocked = true;
   try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; TTS.speak(u); } catch(e){}
 }
-document.addEventListener("pointerdown", unlockTTS, { capture: true });
-document.addEventListener("keydown", unlockTTS, { capture: true });
 
 function announce(){
   if (!TTS || state.voice === false) return;
-  // on coupe le micro pendant la lecture, sinon l'app s'entendrait et noterait le rang une deuxième fois
   clearTimeout(stableTimer);
-  speaking = true;
-  if (rec && recOn) try { rec.abort(); } catch(e){}
+  speaking = true;   // l’écho éventuel est écarté par la règle « même numéro redit juste après »
   TTS.cancel();
   const u = new SpeechSynthesisUtterance(String(current()));
-  u.lang = "fr-FR"; if (frVoice) u.voice = frVoice; u.rate = 1;
+  u.lang = "fr-FR"; if (frVoice) u.voice = frVoice; u.rate = 1.05;
   let ended = false;
-  const done = () => {
-    if (ended) return; ended = true;
-    speaking = false; muteUntil = Date.now() + 500;
-    if (wanted && !recOn) setTimeout(() => { if (wanted && !recOn && !speaking) try { startRec(); } catch(e){} }, 200);
-  };
+  const done = () => { if (ended) return; ended = true; speaking = false; muteUntil = Date.now() + 700; };
   u.onend = done; u.onerror = done;
-  setTimeout(done, 4000); // filet de sécurité si iOS ne signale pas la fin
+  setTimeout(done, 3000); // filet de sécurité si iOS ne signale pas la fin
   TTS.speak(u);
 }
 
-function commit(i, text){
-  const items = parseItems(text);
-  let done = committed[i] || [];
-  if (items.length < done.length) done = done.slice(0, items.length);
-  const fresh = items.slice(done.length);
-  if (fresh.length){ committed[i] = items; apply(fresh); }
+/* Mots que la dictée d'Apple confond avec des nombres. Utilisés seulement
+   si la phrase est courte et que le nombre obtenu est le rang attendu. */
+const SOUNDALIKE = {
+  hein:1, in:1, eun:1, premier:1, de:2, deu:2, eux:2, toi:3, troie:3, troy:3, cat:4, quatres:4, katre:4,
+  saint:5, sain:5, sein:5, cinque:5, sink:5, zinc:5, si:6, ci:6, cis:6, sisse:6, sette:7, "sète":7, seth:7,
+  oui:8, huis:8, uit:8, wheat:8, neu:9, nef:9, disse:10, once:11, onz:11, douce:12, douse:12, douz:12,
+  "trèze":13, treze:13, quatorz:14, catorze:14, kinz:15, quinz:15, "sèze":16, seze:16, vin:20, vain:20, vins:20, vint:20
+};
+const FILLER = /^(rang|le|la|au|et|euh|alors|bon|ok|voilà|voila|c|est|ça|ca)$/;
+function guessExpected(text){
+  const expected = current() + 1;
+  const toks = text.toLowerCase().replace(/[’']/g," ").replace(/[^0-9a-zàâçéèêëîïôûùüÿ\-\s]/g," ").split(/[\s\-]+/).filter(t => t && !FILLER.test(t));
+  if (!toks.length || toks.length > 3) return null;
+  // ex. « vingt de » quand on attend 22, « saint » quand on attend 5
+  const vals = toks.map(t => t in SOUNDALIKE ? SOUNDALIKE[t] : (t in WORDS ? WORDS[t] : NaN));
+  if (vals.some(isNaN)) return null;
+  const sum = vals.reduce((a,b) => a+b, 0);
+  return sum === expected ? expected : null;
 }
 
-function setListening(on){
-  document.body.classList.toggle("listening", on);
-  $("statusText").textContent = on ? "J’écoute…" : "Micro coupé";
-  $("mic").setAttribute("aria-label", on ? "Couper le micro" : "Activer le micro");
+function commit(i, text, isFinal){
+  let items = parseItems(text);
+  if (!items.length && isFinal){ const g = guessExpected(text); if (g) items = [g]; }
+  const done = committed[i] || [];
+  // la dictée a corrigé le dernier nombre déjà noté (ex. « deux » → « douze ») : on corrige l'entrée
+  if (items.length === done.length && items.length && items[items.length-1] !== done[done.length-1]
+      && typeof items[items.length-1] === "number" && lastVoice && lastVoice.i === i && Date.now() - lastVoice.t < 4000
+      && state.entries[state.entries.length-1] === lastVoice.entry){
+    lastVoice.entry.v = items[items.length-1]; committed[i] = items; save(); render(true); announce(); return;
+  }
+  if (items.length < done.length){ committed[i] = items; return; }
+  let fresh = items.slice(done.length);
+  committed[i] = items;
+  // même numéro redit juste après (la dictée envoie parfois deux fois la même chose) : ignoré
+  const last = state.entries[state.entries.length-1];
+  if (fresh.length === 1 && typeof fresh[0] === "number" && last && last.v === fresh[0] && Date.now() - last.t < 4000) fresh = [];
+  if (fresh.length){
+    apply(fresh);
+    const e = state.entries[state.entries.length-1];
+    lastVoice = e && typeof fresh[fresh.length-1] === "number" ? { i, t: Date.now(), entry: e } : null;
+  }
+}
+
+function setMicState(s){ // "off" | "on" | "paused"
+  document.body.classList.toggle("listening", s === "on");
+  document.body.classList.toggle("paused", s === "paused");
+  $("statusText").textContent = s === "on" ? "J’écoute…" : s === "paused" ? "Micro en pause" : "Micro coupé";
+  $("pausebar").hidden = s !== "paused";
+  $("mic").setAttribute("aria-label", s === "off" ? "Activer le micro" : "Couper le micro");
 }
 
 function startRec(){
-  rec = new SR();
-  rec.lang = "fr-FR";
-  rec.continuous = true;
-  rec.interimResults = true;
-  rec.maxAlternatives = 1;
-  committed = {};
-  const me = rec; recOn = true;
-  rec.onresult = e => {
-    if (speaking || Date.now() < muteUntil) return;
+  if (recOn || (starting && Date.now() - lastStart < 2000)) return; // déjà en train de démarrer
+  starting = true;
+  const r = new SR();
+  rec = r;
+  r.lang = "fr-FR";
+  r.continuous = true;
+  r.interimResults = true;
+  r.maxAlternatives = 1;
+  committed = {}; lastVoice = null;
+  lastStart = Date.now();
+  r.onstart = () => { if (r === rec){ recOn = true; starting = false; setMicState("on"); } };
+  r.onresult = e => {
+    if (r !== rec) return;
     for (let i = e.resultIndex; i < e.results.length; i++){
-      const r = e.results[i], text = r[0].transcript;
+      const res = e.results[i], text = res[0].transcript;
       $("heard").textContent = "« " + text.trim() + " »";
-      if (r.isFinal){ clearTimeout(stableTimer); commit(i, text); }
-      else {
-        // pas d'attente de fin de phrase : si le texte ne bouge plus pendant 0,6 s, on note
-        clearTimeout(stableTimer);
-        stableTimer = setTimeout(() => commit(i, text), 600);
-      }
+      quickEnds = 0;
+      clearTimeout(stableTimer);
+      if (res.isFinal) commit(i, text, true);
+      // pas d'attente de fin de phrase : si le texte ne bouge plus pendant 0,8 s, on note
+      else stableTimer = setTimeout(() => commit(i, text, false), 800);
     }
   };
-  rec.onerror = e => {
-    if (e.error === "not-allowed" || e.error === "service-not-allowed"){
-      wanted = false; setListening(false);
-      hint("Accès au micro refusé. Sur iPhone : Réglages › Apps › Safari › Micro, et la Dictée activée (Réglages › Général › Clavier).", true);
-    } else if (e.error !== "no-speech" && e.error !== "aborted"){
+  r.onerror = e => {
+    if (r !== rec) return;
+    if ((e.error === "not-allowed" || e.error === "service-not-allowed") && Date.now() - lastStart < 1500 && !recOn && quickEnds === 0 && firstStart){
+      wanted = false; setMicState("off");
+      hint("Accès au micro refusé. Réglages › Apps › Safari › Micro : Autoriser. La Dictée doit aussi être activée (Réglages › Général › Clavier).", true);
+    } else if (!["no-speech","aborted","not-allowed","service-not-allowed"].includes(e.error)){
       hint("Micro : " + e.error, true);
     }
   };
-  rec.onend = () => {
-    if (me !== rec) return;
-    recOn = false;
+  r.onend = () => {
+    if (r !== rec) return;
+    recOn = false; firstStart = false; starting = false;
     clearTimeout(stableTimer);
-    if (speaking) return; // relancé à la fin de la lecture
-    if (wanted) setTimeout(() => { if (wanted && !recOn && !speaking) try { startRec(); } catch(err){} }, 150);
-    else setListening(false);
+    if (!wanted){ setMicState("off"); return; }
+    quickEnds = Date.now() - lastStart < 2000 ? quickEnds + 1 : 0;
+    if (quickEnds >= 2 || document.visibilityState !== "visible"){ setMicState("paused"); return; }
+    setTimeout(() => { if (wanted && !recOn) try { startRec(); } catch(err){ setMicState("paused"); } }, 300);
   };
-  rec.start();
+  try { r.start(); } catch(err){ starting = false; setMicState("paused"); }
 }
+let firstStart = false, starting = false;
+
+// N'importe quel toucher relance le micro s'il est en pause (iOS l'exige)
+document.addEventListener("pointerdown", e => {
+  unlockTTS();
+  if (wanted && !recOn && !e.target.closest("#mic")){ quickEnds = 0; startRec(); }
+}, { capture: true });
+document.addEventListener("keydown", unlockTTS, { capture: true });
 
 async function keepAwake(){
   try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch(e){}
 }
 
 $("mic").onclick = () => {
-  if (!SR){ hint("Ce navigateur ne propose pas la reconnaissance vocale. Sur iPhone, ouvre la page dans Safari.", true); return; }
-  if (wanted){
-    wanted = false; try { rec && rec.stop(); } catch(e){}
-    recOn = false;
-    setListening(false); $("heard").textContent = "";
+  if (!SR){ hint("Ce navigateur ne propose pas la reconnaissance vocale. Ouvre la page dans Safari.", true); return; }
+  if (wanted && recOn){
+    wanted = false; recOn = false;
+    try { rec && rec.abort(); } catch(e){}
+    rec = null; setMicState("off"); $("heard").textContent = "";
     try { wakeLock && wakeLock.release(); } catch(e){}
     return;
   }
-  wanted = true; hint("");
-  try { startRec(); setListening(true); keepAwake(); }
-  catch(e){ wanted = false; hint("Impossible de démarrer le micro : " + e.message, true); }
+  wanted = true; firstStart = !recOn; quickEnds = 0; hint("");
+  startRec(); setMicState("on"); keepAwake();
 };
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && wanted) keepAwake(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && wanted){ keepAwake(); if (!recOn) setMicState("paused"); }
+});
 
 if (!SR) hint("Reconnaissance vocale indisponible ici : le clavier et le bouton +1 fonctionnent.", true);
 render();
