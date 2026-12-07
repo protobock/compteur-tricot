@@ -56,6 +56,10 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .progress{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .track{flex:1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
 .fill{height:100%;background:var(--accent);width:0;transition:width .3s}
+.side{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--muted)}
+.side b{font-family:var(--font-display);font-size:15px;letter-spacing:.06em;padding:4px 10px;border-radius:8px}
+.side b.endroit{background:var(--note-bg);color:var(--note)}
+.side b.envers{background:var(--ink);color:var(--bg)}
 .warn{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:8px 10px;font-size:14px;font-weight:600}
 
 main{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding-block:8px 12px;overflow:hidden}
@@ -91,6 +95,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
 .ghost{background:none;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer}
 .ghost.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
 .ghost.danger{color:var(--hot);border-color:var(--hot)}
+.settings .full{grid-column:1/-1}
 .setinfo{grid-column:1/-1;margin:0;font-size:14px;color:var(--accent);font-weight:600}
 .toggle{grid-column:1/-1;display:flex!important;align-items:center;gap:10px;font-size:15px!important;color:var(--ink)!important}
 .settings .toggle input{width:22px;height:22px;accent-color:var(--accent);flex:none}
@@ -121,6 +126,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .motif{font-size:20px}.motif b{font-size:24px}
   .progress{font-size:16px}.track{height:12px;border-radius:6px}
   .warn{font-size:17px;padding:12px 14px}
+  .side{font-size:18px}.side b{font-size:18px}
   .bar{max-width:760px;margin-inline:auto}
 }
 @media (prefers-reduced-motion:reduce){.row,.fill,.plus{transition:none;animation:none}}
@@ -141,6 +147,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     <button id="plus" class="plus" type="button" aria-label="Rang suivant">+1<small>RANG</small></button>
   </div>
   <div class="info">
+    <div id="side" class="side" hidden></div>
     <div id="motif" class="motif" hidden></div>
     <div id="progress" class="progress" hidden><div class="track"><div id="fill" class="fill"></div></div><span id="progressText"></span></div>
     <div id="warn" class="warn" hidden></div>
@@ -153,6 +160,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     <div class="settings">
       <label for="rep">Motif (rangs)<input id="rep" type="number" inputmode="numeric" min="0" placeholder="ex. 8"></label>
       <label for="goal">Objectif (rangs)<input id="goal" type="number" inputmode="numeric" min="0" placeholder="ex. 120"></label>
+      <label for="sideSel" class="full">Rang 1 tricoté
+        <select id="sideSel">
+          <option value="endroit">sur l’endroit</option>
+          <option value="envers">sur l’envers</option>
+          <option value="rond">en rond (pas d’envers)</option>
+        </select></label>
       <p id="settingsInfo" class="setinfo" hidden></p>
       <label class="toggle" for="voice"><input id="voice" type="checkbox"> Lire le numéro du rang à voix haute</label>
     </div>
@@ -187,6 +200,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       <p class="help">Touche <b>+1</b> à la fin de chaque rang : le numéro est noté et lu à voix haute.<br>
         Une erreur ? Touche <b>Annuler le dernier</b>, ou la croix à côté du rang dans l’historique. Pour reprendre à un rang précis, tape son numéro en bas puis <b>OK</b>.<br>
         <b>Motif</b> : nombre de rangs avant que le motif se répète (affiche « Rang 3 / 8 du motif »). <b>Objectif</b> : nombre total de rangs (barre de progression et message vocal quand il est atteint).<br>
+        <b>Rang 1 tricoté</b> : indique si le rang 1 est sur l’endroit ou l’envers ; l’app affiche alors le côté du prochain rang. Choisis « en rond » pour un tricot circulaire.<br>
         <b>Tricots</b> : un compteur par ouvrage (dos, manches…).<br>
         L’écran reste allumé tant que l’app est ouverte. Les données restent dans Safari, sur cet appareil.</p>
     </div>
@@ -205,7 +219,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 <script>
 /* Version de l’app : à augmenter à chaque changement (et à noter dans le README) */
-const APP_VERSION = "17";
+const APP_VERSION = "18";
 const APP_DATE = "7 déc. 2026";
 const $ = id => document.getElementById(id);
 
@@ -321,6 +335,15 @@ function render(flash){
       info.push("Motif de " + rep + " rangs");
     }
   } else m.hidden = true;
+  // endroit / envers du prochain rang
+  const sd = $("side"), side = p.side || "endroit";
+  if (side === "rond") sd.hidden = true;
+  else {
+    const next = row + 1, odd = next % 2 === 1;
+    const face = (side === "endroit") === odd ? "endroit" : "envers";
+    sd.hidden = false; sd.textContent = "Prochain rang (" + next + ") : ";
+    const b = document.createElement("b"); b.className = face; b.textContent = face.toUpperCase(); sd.append(b);
+  }
   if (goal > 0) info.push(row >= goal ? "objectif atteint" : "encore " + (goal - row) + " rangs sur " + goal);
   $("settingsInfo").hidden = !info.length;
   $("settingsInfo").textContent = "→ " + info.join(" · ");
@@ -342,6 +365,7 @@ function render(flash){
   // réglages du tricot ouvert (sans écraser un champ en cours de saisie)
   if (document.activeElement !== $("rep")) $("rep").value = p.rep;
   if (document.activeElement !== $("goal")) $("goal").value = p.goal;
+  $("sideSel").value = p.side || "endroit";
   $("voice").checked = db.voice !== false;
 
   renderLog(); renderProjects(); renderTabs();
@@ -410,6 +434,7 @@ $("voice").addEventListener("change", e => { db.voice = e.target.checked; save()
 $("project").addEventListener("input", e => { P().name = e.target.value; save(); renderProjects(); });
 $("rep").addEventListener("input", e => { P().rep = e.target.value; save(); render(); });
 $("goal").addEventListener("input", e => { P().goal = e.target.value; save(); render(); });
+$("sideSel").addEventListener("change", e => { P().side = e.target.value; save(); render(); });
 
 $("newProject").onclick = () => {
   const p = newProject("Tricot " + (db.projects.length + 1));
