@@ -195,7 +195,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 
 <script>
 /* Version de l’app : à augmenter à chaque changement (et à noter dans le README) */
-const APP_VERSION = "8";
+const APP_VERSION = "9";
 const APP_DATE = "7 déc. 2026";
 
 /* ---------- Mise à jour ---------- */
@@ -432,9 +432,10 @@ function announce(){
   diag("lecture : " + current());
   const go = () => { if (job === speakJob) speakNow(job); };
   if (wanted && rec && (recOn || starting)){
-    afterMicStops = go;                       // appelé par onend du micro
-    setTimeout(() => { if (afterMicStops === go){ afterMicStops = null; go(); } }, 1200); // si iOS ne signale pas l'arrêt
-    try { rec.stop(); } catch(e){ afterMicStops = null; go(); } // stop() : la dictée transmet d’abord le dernier mot
+    // on lâche l'écoute en cours sans attendre qu'iOS confirme l'arrêt (il ne le fait pas toujours)
+    const old = rec; rec = null; recOn = false; starting = false;
+    try { old.abort(); } catch(e){}
+    setTimeout(go, 300);
   } else go();
 }
 function speakNow(job){
@@ -529,7 +530,9 @@ $("diagMode").textContent = "v" + APP_VERSION + " · " + (STANDALONE ? "app inst
   " · reconnaissance : " + (window.SpeechRecognition ? "SpeechRecognition" : window.webkitSpeechRecognition ? "webkitSpeechRecognition" : "absente") +
   " · voix : " + ("speechSynthesis" in window ? "oui" : "non") + " · " + navigator.userAgent.replace(/^.*?\(([^)]*)\).*$/, "$1");
 
-function setMicState(s){ // "off" | "on" | "paused"
+let micState = "off";
+function setMicState(s){ // "off" | "starting" | "on" | "paused"
+  micState = s;
   document.body.classList.toggle("listening", s === "on");
   document.body.classList.toggle("paused", s === "paused");
   $("statusText").textContent = s === "on" ? "J’écoute…" : s === "paused" ? "Micro en pause" : s === "starting" ? "Démarrage…" : "Micro coupé";
@@ -585,10 +588,7 @@ function startRec(){
     recOn = false; firstStart = false; starting = false;
     clearTimeout(stableTimer);
     if (!wanted){ setMicState("off"); return; }
-    if (speaking){ // arrêt demandé pour laisser parler la voix : la relance se fera après la lecture
-      const f = afterMicStops; afterMicStops = null; if (f) setTimeout(f, 150);
-      return;
-    }
+    if (speaking) return; // la relance se fera après la lecture
     quickEnds = Date.now() - lastStart < 2000 ? quickEnds + 1 : 0;
     if (quickEnds >= 2 || document.visibilityState !== "visible"){ setMicState("paused"); return; }
     setTimeout(() => { if (wanted && !recOn) try { startRec(); } catch(err){ setMicState("paused"); } }, 300);
@@ -596,6 +596,15 @@ function startRec(){
   try { r.start(); } catch(err){ diag("échec du démarrage : " + err.message); starting = false; setMicState("paused"); }
 }
 let firstStart = false, starting = false;
+
+// Chien de garde : chaque seconde, vérifie que l'écoute tourne vraiment quand elle doit tourner
+setInterval(() => {
+  if (!wanted || speaking || document.visibilityState !== "visible") return;
+  if (starting && Date.now() - lastStart > 4000){ // iOS n'a jamais ouvert le micro
+    diag("le micro ne s’ouvre pas"); starting = false; rec = null; setMicState("paused"); return;
+  }
+  if (!recOn && !starting && (micState === "on" || micState === "starting")){ diag("relance de l’écoute"); startRec(); }
+}, 1000);
 
 // N'importe quel toucher relance le micro s'il est en pause (iOS l'exige)
 document.addEventListener("pointerdown", e => {
