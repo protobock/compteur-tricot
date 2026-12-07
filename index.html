@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-title" content="Rangs">
-<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2b2236">
 <title>Compteur de rangs</title>
 <style>
@@ -137,6 +137,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
   <div class="info">
     <div id="motif" class="motif" hidden></div>
     <div id="progress" class="progress" hidden><div class="track"><div id="fill" class="fill"></div></div><span id="progressText"></span></div>
+    <div id="standalone" class="warn" hidden>Dans l’app installée, iPadOS coupe souvent le micro et la voix. Ouvre plutôt la page dans Safari (voir l’aide plus bas).</div>
     <div id="pausebar" class="pausebar" hidden>Micro en pause : touche l’écran pour reprendre l’écoute</div>
     <div id="warn" class="warn" hidden></div>
     <div id="heard" class="heard"></div>
@@ -147,7 +148,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
   <section>
     <h2>Historique</h2>
     <ul id="log" class="log"></ul>
-    <p id="help" class="help">Appuie sur le micro, pose l’iPad et tricote. À la fin de chaque rang, dis son numéro (« un », « deux », « trois »…) : il est noté tout de suite.<br>
+    <p id="help" class="help"><b>Sur iPad, utilise Safari.</b> Si tu ajoutes la page à l’écran d’accueil, désactive « Ouvrir en tant qu’app web » : l’icône ouvrira alors Safari, où le micro et la voix marchent bien.<br>Appuie sur le micro, pose l’iPad et tricote. À la fin de chaque rang, dis son numéro (« un », « deux », « trois »…) : il est noté tout de suite.<br>
       Tu peux aussi dire <b>« suivant »</b> pour passer au rang d’après, et <b>« annule »</b> pour effacer le dernier.</p>
   </section>
   <section>
@@ -156,6 +157,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
       <label for="rep">Motif (rangs)<input id="rep" type="number" inputmode="numeric" min="0" placeholder="ex. 8"></label>
       <label for="goal">Objectif (rangs)<input id="goal" type="number" inputmode="numeric" min="0" placeholder="ex. 120"></label>
       <label class="toggle" for="voice"><input id="voice" type="checkbox"> Lire le numéro du rang à voix haute</label>
+      <button id="testVoice" class="ghost" type="button">Tester la voix</button>
     </div>
   </section>
   <section>
@@ -186,7 +188,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 
 <script>
 /* Version de l’app : à augmenter à chaque changement (et à noter dans le README) */
-const APP_VERSION = "6";
+const APP_VERSION = "7";
 const APP_DATE = "7 déc. 2026";
 
 /* ---------- Mise à jour ---------- */
@@ -415,9 +417,9 @@ function announce(){
   if (!TTS || state.voice === false) return;
   clearTimeout(stableTimer);
   speaking = true;   // l’écho éventuel est écarté par la règle « même numéro redit juste après »
-  TTS.cancel();
-  const u = new SpeechSynthesisUtterance(String(current()));
-  u.lang = "fr-FR"; if (frVoice) u.voice = frVoice; u.rate = 1.05;
+  const wasBusy = TTS.speaking || TTS.pending;
+  if (wasBusy) TTS.cancel();
+  const u = makeUtterance(String(current()));
   let ended = false;
   diag("lecture : " + current());
   const done = () => {
@@ -427,10 +429,28 @@ function announce(){
     // Si iOS refuse sans toucher, l'app passe en « Micro en pause » au lieu d'afficher « J'écoute » à tort.
     if (wanted && rec){ const old = rec; try { old.abort(); } catch(e){} }
   };
-  u.onend = done; u.onerror = done;
+  u.onend = done;
+  u.onerror = e => { diag("erreur de voix : " + (e.error || "?")); done(); };
   setTimeout(done, 3000); // filet de sécurité si iOS ne signale pas la fin
-  TTS.speak(u);
+  setTimeout(() => TTS.speak(u), wasBusy ? 150 : 0); // Safari perd parfois une lecture lancée juste après cancel()
 }
+function makeUtterance(text){
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "fr-FR"; if (frVoice) u.voice = frVoice; u.rate = 1.05; u.volume = 1;
+  u.onstart = () => diag("voix : lecture en cours");
+  return u;
+}
+$("testVoice").addEventListener("click", () => {
+  if (!TTS){ hint("Ce navigateur ne sait pas lire à voix haute.", true); return; }
+  ttsUnlocked = true;
+  if (TTS.speaking || TTS.pending) TTS.cancel();
+  const u = makeUtterance("Rang " + (current() || 1));
+  u.onend = () => diag("voix : test terminé");
+  u.onerror = e => { diag("erreur de voix : " + (e.error || "?")); hint("La voix n’a pas pu parler (" + (e.error || "erreur") + ").", true); };
+  diag("voix : test");
+  TTS.speak(u); // directement dans le toucher, comme l'exige iOS
+  hint("Tu dois entendre « Rang " + (current() || 1) + " ». Sinon : monte le volume et vérifie que l’iPad n’est pas en mode silencieux.");
+});
 
 /* Mots que la dictée d'Apple confond avec des nombres. Utilisés seulement
    si la phrase est courte et que le nombre obtenu est le rang attendu. */
@@ -484,6 +504,7 @@ function diag(msg){
   const ol = $("diagLog"); ol.textContent = "";
   diagLines.slice().reverse().forEach(l => { const li = document.createElement("li"); li.textContent = l; ol.append(li); });
 }
+if (STANDALONE) $("standalone").hidden = false;
 $("diagMode").textContent = "v" + APP_VERSION + " · " + (STANDALONE ? "app installée (écran d’accueil)" : "navigateur") +
   " · reconnaissance : " + (window.SpeechRecognition ? "SpeechRecognition" : window.webkitSpeechRecognition ? "webkitSpeechRecognition" : "absente") +
   " · voix : " + ("speechSynthesis" in window ? "oui" : "non") + " · " + navigator.userAgent.replace(/^.*?\(([^)]*)\).*$/, "$1");

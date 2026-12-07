@@ -1,0 +1,9 @@
+{
+  "name": "Compteur de rangs",
+  "short_name": "Rangs",
+  "start_url": "./",
+  "display": "browser",
+  "background_color": "#f6f3f7",
+  "theme_color": "#2b2236",
+  "lang": "fr"
+}
