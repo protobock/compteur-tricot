@@ -69,6 +69,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .repform{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
 .repform input{font:inherit;font-size:16px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);min-width:0}
 .repform .n{width:4.5em}
+.pick{font:inherit;font-size:16px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);width:100%;margin-bottom:8px}
 .repform .t{flex:1 1 12em}
 .subhead{margin:6px 0 0}
 .rem .r{font-family:var(--font-display);font-weight:800;min-width:5.5em;white-space:nowrap}
@@ -250,6 +251,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     </div>
 
     <div class="panel" id="tab-rem" role="tabpanel" hidden>
+      <select id="remPick" class="pick" aria-label="Rappels courants"></select>
       <form id="remForm" class="addform" autocomplete="off">
         <input id="remRow" type="number" inputmode="numeric" min="1" placeholder="Rang" aria-label="Rang du rappel">
         <input id="remText" placeholder="ex. commencer les diminutions" aria-label="Texte du rappel">
@@ -257,6 +259,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       </form>
       <ul id="remList" class="list"></ul>
       <h2 class="subhead">Rappels répétés</h2>
+      <select id="repPick" class="pick" aria-label="Rappels courants (répétés)"></select>
       <form id="repForm" class="repform" autocomplete="off">
         Tous les <input id="repEvery" class="n" type="number" inputmode="numeric" min="1" placeholder="6" aria-label="Tous les combien de rangs">
         rangs, dès le rang <input id="repFrom" class="n" type="number" inputmode="numeric" min="1" placeholder="10" aria-label="À partir du rang">
@@ -307,7 +310,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         Une erreur ? Touche <b>Annuler le dernier</b>, ou la croix à côté du rang dans l’historique. Pour reprendre à un rang précis, tape son numéro en bas puis <b>OK</b>.<br>
         <b>Motif</b> : nombre de rangs avant que le motif se répète (affiche « Rang 3 / 8 du motif »). <b>Objectif</b> : nombre total de rangs (barre de progression et message vocal quand il est atteint).<br>
         <b>Rang 1 tricoté</b> : indique si le rang 1 est sur l’endroit ou l’envers ; l’app affiche alors le côté du prochain rang. Choisis « en rond » pour un tricot circulaire.<br>
-        <b>Rappels</b> : une consigne liée à un rang (« rang 40 : diminuer »), ou répétée (« tous les 6 rangs dès le rang 10 »), lue à voix haute et affichée quand tu finis le rang d’avant, pour l’avoir sous les yeux en tricotant ce rang.<br>
+        <b>Rappels</b> : une consigne liée à un rang (« rang 40 : diminuer »), ou répétée (« tous les 6 rangs dès le rang 10 »), lue à voix haute et affichée quand tu finis le rang d’avant, pour l’avoir sous les yeux en tricotant ce rang. Le menu « Rappels courants… » propose des consignes classiques et celles que tu as déjà utilisées.<br>
         <b>Deuxième compteur</b> : un petit compteur indépendant (torsades, augmentations…), sous le grand numéro. ↺ 0 le remet à zéro (deux touchers).<br>
         <b>Rythme</b> : temps passé, durée moyenne d’un rang et temps restant jusqu’à l’objectif, calculés à partir de l’heure de chaque +1.<br>
         <b>Notes</b> : aiguilles, laine, taille, lien du modèle et remarques, pour chaque tricot.<br>
@@ -329,7 +332,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 <script>
 /* Version de l’app : à augmenter à chaque changement (et à noter dans le README) */
-const APP_VERSION = "23";
+const APP_VERSION = "24";
 const APP_DATE = "7 déc. 2026";
 const $ = id => document.getElementById(id);
 
@@ -603,6 +606,20 @@ function renderReminders(){
   }
   rl.hidden = !reps.length;
   $("remEmpty").hidden = !!(list.length || reps.length);
+  fillPick($("remPick"), "remText"); fillPick($("repPick"), "repText");
+}
+const COMMON_REM = ["Commencer les diminutions","Commencer les augmentations","Diminuer 1 maille de chaque côté","Augmenter 1 maille de chaque côté","Croiser la torsade","Changer de couleur","Placer un marqueur","Faire une boutonnière","Commencer les côtes","Rabattre les mailles","Mesurer le tricot","Essayer le vêtement"];
+function fillPick(sel, input){
+  const used = [];
+  for (const p of db.projects) for (const r of [...(p.reminders||[]), ...(p.repeats||[])]) if (r.text) used.push(r.text);
+  const seen = new Set(), add = (grp, list) => {
+    const g = document.createElement("optgroup"); g.label = grp;
+    for (const t of list){ const k = t.toLowerCase(); if (seen.has(k)) continue; seen.add(k); const o = document.createElement("option"); o.value = o.textContent = t; g.appendChild(o); }
+    if (g.children.length) sel.appendChild(g);
+  };
+  sel.textContent = ""; const o0 = document.createElement("option"); o0.value = ""; o0.textContent = "Rappels courants…"; sel.appendChild(o0);
+  add("Déjà utilisés", used.reverse()); add("Classiques", COMMON_REM);
+  sel.onchange = () => { if (sel.value){ $(input).value = sel.value; sel.value = ""; $(input).focus(); } };
 }
 $("repForm").addEventListener("submit", ev => {
   ev.preventDefault();

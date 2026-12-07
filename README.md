@@ -16,6 +16,7 @@ Le numéro de version s'affiche en haut de l'écran (ex. « v5 »). S'il ne corr
 
 | Version | Date | Changements |
 |---|---|---|
+| v24 | 7 déc. 2026 | Rappels : menu déroulant « Rappels courants… » (consignes classiques + celles déjà utilisées) |
 | v23 | 7 déc. 2026 | Notes du projet : onglet « Notes » (aiguilles, laine, taille, lien du modèle, remarques) pour chaque tricot |
 | v22 | 7 déc. 2026 | Temps et rythme : durée moyenne d'un rang et temps restant jusqu'à l'objectif sous le numéro ; onglet « Rythme » (total, aujourd'hui, rangs par heure, par jour) |
 | v21 | 7 déc. 2026 | Deuxième compteur par tricot (nom, −1, +1, remise à zéro), sous le grand numéro ; sur téléphone, la page entière défile |
