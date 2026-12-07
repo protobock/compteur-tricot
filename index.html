@@ -198,7 +198,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 
 <script>
 /* Version de l’app : à augmenter à chaque changement (et à noter dans le README) */
-const APP_VERSION = "14";
+const APP_VERSION = "15";
 const APP_DATE = "7 déc. 2026";
 
 /* ---------- Mise à jour ---------- */
@@ -315,7 +315,7 @@ function apply(items){
     if (it === "undo"){ if (state.entries.length){ state.entries.pop(); changed = true; } }
     else { state.entries.push({ v: it === "next" ? current() + 1 : it, t: Date.now() }); changed = true; }
   }
-  if (changed){ save(); render(items[items.length-1] !== "undo"); announce(); }
+  if (changed){ const fwd = items[items.length-1] !== "undo"; save(); render(fwd); announce(fwd); }
 }
 
 function render(flash){
@@ -443,15 +443,19 @@ function unlockTTS(){ // iOS : la première lecture doit partir d'un toucher
    car iOS peut rendre le micro sourd pendant que l'app parle.
    Pour ne pas couper la voix : aucune relance du micro tant qu'elle parle, et une pause après. */
 let speakJob = 0, afterMicStops = null;
-function announce(){
-  if (!TTS || state.voice === false) return;
+function announce(forward){
+  // objectif atteint en avançant (pas en annulant) : message dit même si la lecture des numéros est coupée
+  const goal = parseInt(state.goal,10), E = state.entries;
+  const goalHit = forward && goal > 0 && current() === goal && (E.length < 2 || E[E.length-2].v < goal);
+  if (goalHit) diag("objectif atteint");
+  if (!TTS || (state.voice === false && !goalHit)) return;
   clearTimeout(stableTimer);
   const job = ++speakJob;
   speaking = true;
   diag("lecture : " + current());
   const wasBusy = TTS.speaking || TTS.pending;
   if (wasBusy) TTS.cancel();
-  const u = makeUtterance(String(current()));
+  const u = makeUtterance(goalHit ? current() + ". Objectif atteint, bravo !" : String(current()));
   let ended = false;
   const done = () => {
     if (ended || job !== speakJob) return; ended = true;
@@ -517,7 +521,7 @@ function commit(i, text, isFinal){
   if (items.length === done.length && items.length && items[items.length-1] !== done[done.length-1]
       && typeof items[items.length-1] === "number" && lastVoice && lastVoice.i === i && Date.now() - lastVoice.t < 4000
       && state.entries[state.entries.length-1] === lastVoice.entry){
-    lastVoice.entry.v = items[items.length-1]; committed[i] = items; save(); render(true); announce(); return;
+    lastVoice.entry.v = items[items.length-1]; committed[i] = items; save(); render(true); announce(true); return;
   }
   if (items.length < done.length){ committed[i] = items; return; }
   let fresh = items.slice(done.length);
