@@ -1,15 +1,14 @@
 # Compteur Tricot
 
-Compteur de rangs de tricot à la voix, pensé pour l'iPad et l'iPhone.
+Compteur de rangs de tricot, pensé pour l'iPad (marche aussi sur iPhone).
 
-- Dis le numéro du rang (« douze », « rang douze ») : il est noté tout de suite, sans confirmation.
-- « suivant » ou « plus un » : rang suivant. « annule » ou « oups » : efface le dernier.
-- Saisie au clavier et bouton +1 aussi.
-- Alerte en cas de rang sauté ou répété, suivi du motif et de l'objectif.
-- Le numéro du rang est lu à voix haute à chaque changement (désactivable dans les réglages).
-- Les données restent dans le navigateur du téléphone.
+- Grand bouton **+1** à toucher à la fin de chaque rang ; le numéro est lu à voix haute (désactivable).
+- « Annuler le dernier », croix dans l'historique, et champ « Aller au rang » pour corriger.
+- Motif : position dans le motif (« Rang 3 / 8 du motif »). Objectif : barre de progression et message vocal quand il est atteint.
+- Alerte en cas de rang sauté ou répété. L'écran reste allumé pendant que l'app est ouverte.
+- Les données restent dans le navigateur de l'appareil.
 
-Ouvrir la page dans **Safari** (le micro demande une adresse HTTPS, par exemple GitHub Pages).
+À ouvrir dans **Safari**.
 
 ## Versions
 
@@ -17,6 +16,7 @@ Le numéro de version s'affiche en haut de l'écran (ex. « v5 »). S'il ne corr
 
 | Version | Date | Changements |
 |---|---|---|
+| v16 | 7 déc. 2026 | Micro abandonné : grand bouton +1, voix lue au toucher, écran toujours allumé, aide mise à jour |
 | v15 | 7 déc. 2026 | Message vocal « Objectif atteint, bravo ! » quand le rang atteint l'objectif (même si la lecture des numéros est coupée) |
 | v14 | 7 déc. 2026 | Motif et objectif toujours visibles : contenu de gauche calé en haut, numéro adapté à la hauteur de l'écran, résumé sous les réglages, motif affiché dès le rang 0 |
 | v13 | 7 déc. 2026 | Couleur du numéro selon l'état réel du micro (vert seulement quand il écoute vraiment) ; le bouton micro coupe toujours l'écoute |
