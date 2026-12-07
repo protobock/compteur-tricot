@@ -247,8 +247,8 @@ body.locked header,body.locked main,body.locked footer form,body.locked .info{op
   </section>
 
   <nav class="tabs" role="tablist" aria-label="Sections">
-    <button type="button" role="tab" data-tab="hist">Historique</button>
     <button type="button" role="tab" data-tab="rem">Rappels</button>
+    <button type="button" role="tab" data-tab="hist">Historique</button>
     <button type="button" role="tab" data-tab="notes">Notes</button>
     <button type="button" role="tab" data-tab="pace">Rythme</button>
     <button type="button" role="tab" data-tab="projects">Tricots</button>
@@ -354,7 +354,7 @@ body.locked header,body.locked main,body.locked footer form,body.locked .info{op
 
 <script>
 /* Version de l’app : à augmenter à chaque changement (et à noter dans le README) */
-const APP_VERSION = "26";
+const APP_VERSION = "27";
 const APP_DATE = "7 déc. 2026";
 const $ = id => document.getElementById(id);
 
@@ -428,7 +428,7 @@ if (!db || !Array.isArray(db.projects) || !db.projects.length){
   let old = null; try { old = JSON.parse(localStorage.getItem(OLD_KEY)); } catch(e){}
   const p = newProject(old && old.project);
   if (old){ p.rep = old.rep || ""; p.goal = old.goal || ""; p.entries = Array.isArray(old.entries) ? old.entries : []; }
-  db = { current: p.id, voice: old ? old.voice !== false : true, tab: "hist", projects: [p] };
+  db = { current: p.id, voice: old ? old.voice !== false : true, tab: "rem", projects: [p] };
 }
 if (!db.projects.some(p => p.id === db.current)) db.current = db.projects[0].id;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch(e){} };
