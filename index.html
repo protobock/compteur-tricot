@@ -177,6 +177,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .c2 .val{font-size:44px}.c2 button{width:64px;height:64px;font-size:24px}.c2 input{font-size:18px}.upcoming{font-size:16px}
   .bar{max-width:760px;margin-inline:auto}
 }
+body.locked *{pointer-events:none}
+body.locked #plus,body.locked #unlock,body.locked #unlock *{pointer-events:auto}
+body.locked header,body.locked main,body.locked footer form,body.locked .info{opacity:.3}
+.unlock{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;overflow:hidden;
+  border:0;border-radius:999px;padding:14px 26px;font:inherit;font-size:16px;font-weight:700;background:var(--ink);color:var(--bg);
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+.unlock .bar{position:absolute;inset:0;width:0;background:var(--accent);opacity:.6}
+.unlock.holding .bar{width:100%;transition:width 1s linear}
+.unlock .lbl{position:relative}
 @media (prefers-reduced-motion:reduce){.row,.fill,.plus{transition:none;animation:none}}
 </style>
 </head>
@@ -228,10 +237,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         </select></label>
       <p id="settingsInfo" class="setinfo" hidden></p>
       <label class="toggle" for="voice"><input id="voice" type="checkbox"> Lire le numéro du rang à voix haute</label>
+      <label class="toggle" for="guard"><input id="guard" type="checkbox"> Ignorer un 2ᵉ toucher +1 dans les 3 secondes</label>
     </div>
     <div class="tools">
       <button id="testVoice" class="ghost" type="button">Tester la voix</button>
       <button id="undo" class="ghost" type="button">Annuler le dernier</button>
+      <button id="lock" class="ghost" type="button">🔒 Verrouiller</button>
     </div>
   </section>
 
@@ -313,6 +324,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <b>Rappels</b> : une consigne liée à un rang (« rang 40 : diminuer »), ou répétée (« tous les 6 rangs dès le rang 10 »), lue à voix haute et affichée quand tu finis le rang d’avant, pour l’avoir sous les yeux en tricotant ce rang. Le menu « Rappels courants… » propose des consignes classiques et celles que tu as déjà utilisées.<br>
         <b>Deuxième compteur</b> : un petit compteur indépendant (torsades, augmentations…), sous le grand numéro. ↺ 0 le remet à zéro (deux touchers).<br>
         <b>Rythme</b> : temps passé, durée moyenne d’un rang et temps restant jusqu’à l’objectif, calculés à partir de l’heure de chaque +1.<br>
+        <b>Protection</b> : un 2ᵉ toucher sur +1 moins de 3 s après le précédent est ignoré (option dans les réglages). 🔒 Verrouiller bloque tout sauf +1 ; garde le doigt 1 seconde sur le bouton en bas pour déverrouiller.<br>
         <b>Notes</b> : aiguilles, laine, taille, lien du modèle et remarques, pour chaque tricot.<br>
         <b>Tricots</b> : un compteur par ouvrage (dos, manches…).<br>
         L’écran reste allumé tant que l’app est ouverte. Les données restent dans Safari, sur cet appareil.</p>
@@ -320,6 +332,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   </section>
 </main>
 
+<button id="unlock" class="unlock" type="button" hidden><span class="bar"></span><span class="lbl">🔒 Maintenir pour déverrouiller</span></button>
 <footer class="wrap">
   <div class="bar">
     <form id="form" class="goto" autocomplete="off">
@@ -332,7 +345,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 <script>
 /* Version de l’app : à augmenter à chaque changement (et à noter dans le README) */
-const APP_VERSION = "24";
+const APP_VERSION = "25";
 const APP_DATE = "7 déc. 2026";
 const $ = id => document.getElementById(id);
 
@@ -547,6 +560,8 @@ function render(flash){
   if (document.activeElement !== $("goal")) $("goal").value = p.goal;
   $("sideSel").value = p.side || "endroit";
   $("voice").checked = db.voice !== false;
+  $("guard").checked = db.guard !== false;
+  document.body.classList.toggle("locked", !!db.locked); $("unlock").hidden = !db.locked;
 
   // deuxième compteur
   const c2 = p.c2;
@@ -712,7 +727,27 @@ $("form").addEventListener("submit", ev => {
   if (n === null){ hint("Tape un numéro de rang, par exemple 12.", true); return; }
   apply(n); $("text").value = ""; hint(""); $("text").blur();
 });
-$("plus").onclick = () => apply("next");
+let lastPlus = 0;
+$("plus").onclick = () => {
+  const now = Date.now();
+  if (db.guard !== false && now - lastPlus < 3000){ hint("Toucher ignoré (moins de 3 s après le précédent). Décoche l’option dans les réglages si besoin.", true); return; }
+  lastPlus = now; apply("next");
+};
+$("guard").addEventListener("change", e => { db.guard = e.target.checked; save(); });
+function setLock(on){
+  db.locked = on; save();
+  document.body.classList.toggle("locked", on); $("unlock").hidden = !on;
+  if (document.activeElement && on) document.activeElement.blur();
+}
+$("lock").onclick = () => { setLock(true); hint("Écran verrouillé : seul +1 fonctionne."); };
+(() => {
+  const u = $("unlock"); let t = null;
+  const stop = () => { clearTimeout(t); t = null; u.classList.remove("holding"); };
+  u.addEventListener("pointerdown", e => { e.preventDefault(); u.classList.add("holding"); t = setTimeout(() => { stop(); setLock(false); hint("Déverrouillé."); }, 1000); });
+  ["pointerup","pointerleave","pointercancel"].forEach(ev => u.addEventListener(ev, stop));
+  u.addEventListener("contextmenu", e => e.preventDefault());
+  u.onclick = () => { if (!document.body.classList.contains("locked")) return; hint("Garde le doigt appuyé 1 seconde pour déverrouiller."); };
+})();
 $("undo").onclick = () => apply("undo");
 $("voice").addEventListener("change", e => { db.voice = e.target.checked; save(); if (!e.target.checked) try { speechSynthesis.cancel(); } catch(_){} });
 $("project").addEventListener("input", e => { P().name = e.target.value; save(); renderProjects(); });
