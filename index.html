@@ -195,7 +195,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 
 <script>
 /* Version de l’app : à augmenter à chaque changement (et à noter dans le README) */
-const APP_VERSION = "10";
+const APP_VERSION = "11";
 const APP_DATE = "7 déc. 2026";
 
 /* ---------- Mise à jour ---------- */
@@ -456,7 +456,7 @@ function announce(){
 }
 function makeUtterance(text){
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = "fr-FR"; if (frVoice) u.voice = frVoice; u.rate = 1.05; u.volume = 1;
+  u.lang = "fr-FR"; if (frVoice) u.voice = frVoice; u.rate = 1; u.volume = 1;
   u.onstart = () => diag("voix : lecture en cours");
   return u;
 }
@@ -521,9 +521,13 @@ const diagT0 = Date.now(); const diagLines = [];
 function diag(msg){
   const t = ((Date.now() - diagT0) / 1000).toFixed(1).padStart(6) + " s  ";
   diagLines.push(t + msg); if (diagLines.length > 30) diagLines.shift();
+  if ($("diag").open) drawDiag();
+}
+function drawDiag(){
   const ol = $("diagLog"); ol.textContent = "";
   diagLines.slice().reverse().forEach(l => { const li = document.createElement("li"); li.textContent = l; ol.append(li); });
 }
+$("diag").addEventListener("toggle", () => { if ($("diag").open) drawDiag(); });
 if (STANDALONE) $("standalone").hidden = false;
 $("diagMode").textContent = "v" + APP_VERSION + " · " + (STANDALONE ? "app installée (écran d’accueil)" : "navigateur") +
   " · reconnaissance : " + (window.SpeechRecognition ? "SpeechRecognition" : window.webkitSpeechRecognition ? "webkitSpeechRecognition" : "absente") +
@@ -562,6 +566,7 @@ function startRec(){
     if (r !== rec) return;
     for (let i = e.resultIndex; i < e.results.length; i++){
       const res = e.results[i], text = res[0].transcript;
+      if (speaking){ committed[i] = parseItems(text); continue; } // écho de la voix : ignoré, sans travail inutile
       diag((res.isFinal ? "compris : " : "entendu : ") + text.trim());
       $("heard").textContent = "« " + text.trim() + " »";
       quickEnds = 0;
