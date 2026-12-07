@@ -16,6 +16,7 @@ Le numéro de version s'affiche en haut de l'écran (ex. « v5 »). S'il ne corr
 
 | Version | Date | Changements |
 |---|---|---|
+| v21 | 7 déc. 2026 | Deuxième compteur par tricot (nom, −1, +1, remise à zéro), sous le grand numéro ; sur téléphone, la page entière défile |
 | v20 | 7 déc. 2026 | Rappels répétés : « tous les N rangs, dès le rang X, jusqu'au rang Y », affichés et lus comme les rappels simples |
 | v19 | 7 déc. 2026 | Rappels à un rang précis : onglet « Rappels », consigne affichée et lue à la fin du rang d'avant, prochain rappel toujours indiqué |
 | v18 | 7 déc. 2026 | Endroit / envers : réglage « Rang 1 tricoté » (endroit, envers, en rond) et affichage du côté du prochain rang |

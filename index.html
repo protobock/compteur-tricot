@@ -74,6 +74,14 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .rem .r{font-family:var(--font-display);font-weight:800;min-width:5.5em;white-space:nowrap}
 .rem .txt{flex:1;min-width:0}
 .rem.past{opacity:.55}
+.c2{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.c2 input{flex:1 1 10em;min-width:0;font:inherit;font-weight:600;font-size:15px;border:0;background:none;color:var(--ink);padding:4px 0}
+.c2 .val{font-family:var(--font-display);font-weight:800;font-size:34px;min-width:2ch;text-align:center;font-variant-numeric:tabular-nums}
+.c2 button{font:inherit;font-weight:800;font-size:20px;width:52px;height:52px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;touch-action:manipulation}
+.c2 button.inc{background:var(--note-bg);border-color:transparent;color:var(--note)}
+.c2 button.small{width:auto;min-width:40px;padding:0 8px;white-space:nowrap;height:40px;font-size:16px;font-weight:600;color:var(--muted);background:none;border:0}
+.c2 button.small.danger{color:var(--hot)}
+.addc2{align-self:flex-start}
 .warn{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:8px 10px;font-size:14px;font-weight:600}
 
 main{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding-block:8px 12px;overflow:hidden}
@@ -123,6 +131,13 @@ form.goto{flex:1;display:flex;gap:8px;min-width:0}
 .hint{font-size:12px;color:var(--muted);margin:8px 0 0;min-height:16px}
 .hint.err{color:var(--hot)}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+/* Téléphone : la page entière défile */
+@media (max-width:699px){
+  html,body{height:auto;min-height:100%}
+  main{overflow:visible}
+  .scroller{overflow:visible;min-height:auto}
+  .c2 input{flex-basis:100%}
+}
 /* iPad et grands écrans : rang à gauche, réglages et onglets à droite */
 @media (min-width:700px){
   body{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(320px,1fr);grid-template-rows:auto minmax(0,1fr) auto;
@@ -141,7 +156,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .progress{font-size:16px}.track{height:12px;border-radius:6px}
   .warn{font-size:17px;padding:12px 14px}
   .side{font-size:18px}.side b{font-size:18px}
-  .alert{font-size:22px;padding:14px 18px}.upcoming{font-size:16px}
+  .alert{font-size:22px;padding:14px 18px}
+  .c2 .val{font-size:44px}.c2 button{width:64px;height:64px;font-size:24px}.c2 input{font-size:18px}.upcoming{font-size:16px}
   .bar{max-width:760px;margin-inline:auto}
 }
 @media (prefers-reduced-motion:reduce){.row,.fill,.plus{transition:none;animation:none}}
@@ -168,6 +184,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     <div id="alerts" class="alert" hidden></div>
     <div id="upcoming" class="upcoming" hidden></div>
     <div id="warn" class="warn" hidden></div>
+    <div id="c2" class="c2" hidden>
+      <input id="c2label" aria-label="Nom du deuxième compteur" placeholder="Deuxième compteur">
+      <button id="c2minus" type="button" aria-label="Deuxième compteur moins un">−1</button>
+      <span id="c2val" class="val">0</span>
+      <button id="c2plus" class="inc" type="button" aria-label="Deuxième compteur plus un">+1</button>
+      <button id="c2reset" class="small" type="button" aria-label="Remettre le deuxième compteur à zéro">↺ 0</button>
+      <button id="c2close" class="small" type="button" aria-label="Retirer le deuxième compteur">×</button>
+    </div>
+    <button id="c2add" class="ghost addc2" type="button">+ Deuxième compteur</button>
   </div>
 </section>
 
@@ -239,6 +264,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <b>Motif</b> : nombre de rangs avant que le motif se répète (affiche « Rang 3 / 8 du motif »). <b>Objectif</b> : nombre total de rangs (barre de progression et message vocal quand il est atteint).<br>
         <b>Rang 1 tricoté</b> : indique si le rang 1 est sur l’endroit ou l’envers ; l’app affiche alors le côté du prochain rang. Choisis « en rond » pour un tricot circulaire.<br>
         <b>Rappels</b> : une consigne liée à un rang (« rang 40 : diminuer »), ou répétée (« tous les 6 rangs dès le rang 10 »), lue à voix haute et affichée quand tu finis le rang d’avant, pour l’avoir sous les yeux en tricotant ce rang.<br>
+        <b>Deuxième compteur</b> : un petit compteur indépendant (torsades, augmentations…), sous le grand numéro. ↺ 0 le remet à zéro (deux touchers).<br>
         <b>Tricots</b> : un compteur par ouvrage (dos, manches…).<br>
         L’écran reste allumé tant que l’app est ouverte. Les données restent dans Safari, sur cet appareil.</p>
     </div>
@@ -257,7 +283,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 <script>
 /* Version de l’app : à augmenter à chaque changement (et à noter dans le README) */
-const APP_VERSION = "20";
+const APP_VERSION = "21";
 const APP_DATE = "7 déc. 2026";
 const $ = id => document.getElementById(id);
 
@@ -440,6 +466,14 @@ function render(flash){
   $("sideSel").value = p.side || "endroit";
   $("voice").checked = db.voice !== false;
 
+  // deuxième compteur
+  const c2 = p.c2;
+  $("c2").hidden = !c2; $("c2add").hidden = !!c2;
+  if (c2){
+    $("c2val").textContent = c2.value;
+    if (document.activeElement !== $("c2label")) $("c2label").value = c2.label || "";
+  }
+
   renderLog(); renderReminders(); renderProjects(); renderTabs();
 }
 
@@ -577,6 +611,23 @@ $("delProject").onclick = () => {
   db.current = db.projects.slice().sort((a,b) => lastActivity(b) - lastActivity(a))[0].id;
   save(); render(); hint("« " + gone + " » supprimé.");
 };
+
+/* ---------- Deuxième compteur ---------- */
+$("c2add").onclick = () => { P().c2 = { label: "", value: 0 }; save(); render(); $("c2label").focus(); };
+$("c2label").addEventListener("input", e => { P().c2.label = e.target.value; save(); });
+function c2step(d){
+  const c2 = P().c2; c2.value = Math.max(0, c2.value + d); save(); render();
+  if (db.voice !== false) speak((c2.label ? c2.label + " " : "") + c2.value);
+}
+$("c2plus").onclick = () => c2step(1);
+$("c2minus").onclick = () => c2step(-1);
+function armed(btn, label, run){ // deux touchers pour confirmer
+  if (btn._armed){ clearTimeout(btn._armed); btn._armed = null; btn.textContent = btn._label; btn.classList.remove("danger"); run(); return; }
+  btn._label = btn.textContent; btn.textContent = label; btn.classList.add("danger");
+  btn._armed = setTimeout(() => { btn._armed = null; btn.textContent = btn._label; btn.classList.remove("danger"); }, 3000);
+}
+$("c2reset").onclick = () => armed($("c2reset"), "Sûr ?", () => { P().c2.value = 0; save(); render(); });
+$("c2close").onclick = () => armed($("c2close"), "Retirer ?", () => { P().c2 = null; save(); render(); });
 
 function hint(msg, err){ const h = $("hint"); h.textContent = msg; h.classList.toggle("err", !!err); }
 
