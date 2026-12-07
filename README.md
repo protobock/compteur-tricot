@@ -17,6 +17,7 @@ Le numéro de version s'affiche en haut de l'écran (ex. « v5 »). S'il ne corr
 
 | Version | Date | Changements |
 |---|---|---|
+| v6 | 7 déc. 2026 | Diagnostic du micro dans les réglages, relance de l'écoute après la lecture à voix haute, état « Démarrage… » |
 | v5 | 7 déc. 2026 | Numéro de version affiché dans l'app, bouton de mise à jour |
 | v4 | 7 déc. 2026 | Micro plus fiable sur iPad : reprise au toucher, corrections, doublons ignorés |
 | v3 | 7 déc. 2026 | Lecture du numéro du rang à voix haute |
