@@ -17,6 +17,7 @@ Le numéro de version s'affiche en haut de l'écran (ex. « v5 »). S'il ne corr
 
 | Version | Date | Changements |
 |---|---|---|
+| v8 | 7 déc. 2026 | Voix plus jamais coupée (le micro s'arrête pendant la lecture puis reprend), réglages fixés en haut, seul l'historique défile, aide repliable |
 | v7 | 7 déc. 2026 | L'icône de l'écran d'accueil ouvre Safari (micro et voix fiables), avertissement dans l'app installée, bouton « Tester la voix », correction de la voix dans Safari |
 | v6 | 7 déc. 2026 | Diagnostic du micro dans les réglages, relance de l'écoute après la lecture à voix haute, état « Démarrage… » |
 | v5 | 7 déc. 2026 | Numéro de version affiché dans l'app, bouton de mise à jour |

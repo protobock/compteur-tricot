@@ -65,7 +65,13 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .paused .mic{background:var(--warn)}
 .heard{min-height:20px;font-size:14px;color:var(--muted);font-style:italic;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 
-main{flex:1;min-height:0;overflow-y:auto;display:grid;gap:18px;align-content:start;padding-block:8px 16px}
+main{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px;padding-block:8px 12px;overflow:hidden}
+/* Réglages toujours visibles en haut ; seul l'historique défile */
+.pinned{flex:none;display:grid;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.pinned h2{margin:0}
+.scroller{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;-webkit-overflow-scrolling:touch}
+.scroller>*{flex:none}
+.scroller h2{margin:0}
 h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 8px;font-weight:600}
 .settings{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .settings label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
@@ -145,31 +151,32 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 </section>
 
 <main class="wrap">
-  <section>
-    <h2>Historique</h2>
-    <ul id="log" class="log"></ul>
-    <p id="help" class="help"><b>Sur iPad, utilise Safari.</b> Si tu ajoutes la page à l’écran d’accueil, désactive « Ouvrir en tant qu’app web » : l’icône ouvrira alors Safari, où le micro et la voix marchent bien.<br>Appuie sur le micro, pose l’iPad et tricote. À la fin de chaque rang, dis son numéro (« un », « deux », « trois »…) : il est noté tout de suite.<br>
-      Tu peux aussi dire <b>« suivant »</b> pour passer au rang d’après, et <b>« annule »</b> pour effacer le dernier.</p>
-  </section>
-  <section>
+  <section class="pinned">
     <h2>Réglages</h2>
     <div class="settings">
       <label for="rep">Motif (rangs)<input id="rep" type="number" inputmode="numeric" min="0" placeholder="ex. 8"></label>
       <label for="goal">Objectif (rangs)<input id="goal" type="number" inputmode="numeric" min="0" placeholder="ex. 120"></label>
       <label class="toggle" for="voice"><input id="voice" type="checkbox"> Lire le numéro du rang à voix haute</label>
+    </div>
+    <div class="tools">
       <button id="testVoice" class="ghost" type="button">Tester la voix</button>
+      <button id="undo" class="ghost" type="button">Annuler le dernier</button>
+      <button id="clear" class="ghost" type="button">Nouveau tricot</button>
     </div>
   </section>
-  <section>
+  <section class="scroller">
+    <h2>Historique</h2>
+    <ul id="log" class="log"></ul>
+    <details id="helpBox" class="diag">
+      <summary>Aide</summary>
+      <p id="help" class="help"><b>Sur iPad, utilise Safari.</b> Si tu ajoutes la page à l’écran d’accueil, désactive « Ouvrir en tant qu’app web » : l’icône ouvrira alors Safari, où le micro et la voix marchent bien.<br>Appuie sur le micro, pose l’iPad et tricote. À la fin de chaque rang, dis son numéro (« un », « deux », « trois »…) : il est noté tout de suite.<br>
+      Tu peux aussi dire <b>« suivant »</b> pour passer au rang d’après, et <b>« annule »</b> pour effacer le dernier.</p>
+    </details>
     <details id="diag" class="diag">
       <summary>Diagnostic du micro</summary>
       <p id="diagMode" class="help"></p>
       <ol id="diagLog"></ol>
     </details>
-  </section>
-  <section class="tools">
-    <button id="undo" class="ghost" type="button">Annuler le dernier</button>
-    <button id="clear" class="ghost" type="button">Nouveau tricot</button>
   </section>
 </main>
 
@@ -188,7 +195,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 
 <script>
 /* Version de l’app : à augmenter à chaque changement (et à noter dans le README) */
-const APP_VERSION = "7";
+const APP_VERSION = "8";
 const APP_DATE = "7 déc. 2026";
 
 /* ---------- Mise à jour ---------- */
@@ -355,6 +362,7 @@ function render(flash){
     li.append(x); log.append(li);
   }
   log.hidden = !E.length;
+  if (!E.length) $("helpBox").open = true;
 }
 
 /* ---------- Saisie au clavier et boutons ---------- */
@@ -413,26 +421,38 @@ function unlockTTS(){ // iOS : la première lecture doit partir d'un toucher
   try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; TTS.speak(u); } catch(e){}
 }
 
+/* Lecture du numéro. Sur iPad, rouvrir le micro pendant que la voix parle coupe la voix.
+   Donc : on arrête l'écoute, on lit le numéro en entier, puis on relance l'écoute. */
+let speakJob = 0, afterMicStops = null;
 function announce(){
   if (!TTS || state.voice === false) return;
   clearTimeout(stableTimer);
-  speaking = true;   // l’écho éventuel est écarté par la règle « même numéro redit juste après »
+  const job = ++speakJob;
+  speaking = true;
+  diag("lecture : " + current());
+  const go = () => { if (job === speakJob) speakNow(job); };
+  if (wanted && rec && (recOn || starting)){
+    afterMicStops = go;                       // appelé par onend du micro
+    setTimeout(() => { if (afterMicStops === go){ afterMicStops = null; go(); } }, 1200); // si iOS ne signale pas l'arrêt
+    try { rec.stop(); } catch(e){ afterMicStops = null; go(); } // stop() : la dictée transmet d’abord le dernier mot
+  } else go();
+}
+function speakNow(job){
   const wasBusy = TTS.speaking || TTS.pending;
   if (wasBusy) TTS.cancel();
   const u = makeUtterance(String(current()));
   let ended = false;
-  diag("lecture : " + current());
   const done = () => {
-    if (ended) return; ended = true; speaking = false; muteUntil = Date.now() + 700;
+    if (ended || job !== speakJob) return; ended = true;
+    speaking = false; muteUntil = Date.now() + 700;
     diag("fin de lecture");
-    // iOS peut rendre le micro sourd pendant que l'app parle : on relance l'écoute.
-    // Si iOS refuse sans toucher, l'app passe en « Micro en pause » au lieu d'afficher « J'écoute » à tort.
-    if (wanted && rec){ const old = rec; try { old.abort(); } catch(e){} }
+    if (wanted && !recOn) setTimeout(() => { if (wanted && !recOn && !speaking) startRec(); }, 250);
   };
   u.onend = done;
   u.onerror = e => { diag("erreur de voix : " + (e.error || "?")); done(); };
-  setTimeout(done, 3000); // filet de sécurité si iOS ne signale pas la fin
-  setTimeout(() => TTS.speak(u), wasBusy ? 150 : 0); // Safari perd parfois une lecture lancée juste après cancel()
+  setTimeout(done, 6000); // filet de sécurité si iOS ne signale pas la fin
+  // petit délai : laisse iOS rendre le haut-parleur après l'arrêt du micro (et évite un bug de Safari après cancel())
+  setTimeout(() => { if (job === speakJob) TTS.speak(u); }, 250);
 }
 function makeUtterance(text){
   const u = new SpeechSynthesisUtterance(text);
@@ -565,6 +585,10 @@ function startRec(){
     recOn = false; firstStart = false; starting = false;
     clearTimeout(stableTimer);
     if (!wanted){ setMicState("off"); return; }
+    if (speaking){ // arrêt demandé pour laisser parler la voix : la relance se fera après la lecture
+      const f = afterMicStops; afterMicStops = null; if (f) setTimeout(f, 150);
+      return;
+    }
     quickEnds = Date.now() - lastStart < 2000 ? quickEnds + 1 : 0;
     if (quickEnds >= 2 || document.visibilityState !== "visible"){ setMicState("paused"); return; }
     setTimeout(() => { if (wanted && !recOn) try { startRec(); } catch(err){ setMicState("paused"); } }, 300);
@@ -576,7 +600,7 @@ let firstStart = false, starting = false;
 // N'importe quel toucher relance le micro s'il est en pause (iOS l'exige)
 document.addEventListener("pointerdown", e => {
   unlockTTS();
-  if (wanted && !recOn && !e.target.closest("#mic")){ quickEnds = 0; startRec(); }
+  if (wanted && !recOn && !speaking && !e.target.closest("#mic")){ quickEnds = 0; startRec(); }
 }, { capture: true });
 document.addEventListener("keydown", unlockTTS, { capture: true });
 
@@ -586,8 +610,8 @@ async function keepAwake(){
 
 $("mic").onclick = () => {
   if (!SR){ hint("Ce navigateur ne propose pas la reconnaissance vocale. Ouvre la page dans Safari.", true); return; }
-  if (wanted && recOn){
-    wanted = false; recOn = false;
+  if (wanted && (recOn || speaking)){
+    wanted = false; recOn = false; afterMicStops = null;
     try { rec && rec.abort(); } catch(e){}
     rec = null; setMicState("off"); $("heard").textContent = "";
     try { wakeLock && wakeLock.release(); } catch(e){}
