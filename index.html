@@ -8,19 +8,22 @@
 <meta name="theme-color" content="#2b2236">
 <title>Compteur de rangs</title>
 <style>
-/* Layout: one-screen app — the current row huge with a big +1 button, motif/objectif under it, settings + log on the side, keyboard at the bottom */
+/* Layout: one-screen app — current row huge with a big +1 button on the left; settings pinned on the right, tabs (history, projects…) scrolling below; "go to row" field at the bottom */
 :root{
   --bg:#f6f3f7; --surface:#ffffff; --ink:#2b2236; --muted:#6f6578; --line:#e3dce8;
   --accent:#8a4fb8; --accent-ink:#ffffff; --hot:#c8462f; --warn:#b26a00; --warn-bg:#fff3dc;
+  --note:#1f6f5c; --note-bg:#e2f4ee;
   --font-display: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
   --font-body: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark){
   :root{ --bg:#16121a; --surface:#211b27; --ink:#efe9f3; --muted:#a397ad; --line:#332a3b;
-    --accent:#c08ae8; --accent-ink:#1a0f22; --hot:#ff7a5c; --warn:#ffc266; --warn-bg:#3a2a10; color-scheme: dark; }
+    --accent:#c08ae8; --accent-ink:#1a0f22; --hot:#ff7a5c; --warn:#ffc266; --warn-bg:#3a2a10;
+    --note:#7fe0c3; --note-bg:#123129; color-scheme: dark; }
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{height:100%;margin:0}
 body{
   background:var(--bg); color:var(--ink); font-family:var(--font-body); font-size:15px;
@@ -47,53 +50,63 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .plus small{display:block;font-size:12px;font-weight:700;letter-spacing:.06em}
 .plus:active{transform:scale(.95)}
 
-.info{display:grid;gap:6px;padding-block:6px 4px}
+.info{display:grid;gap:8px;padding-block:6px 4px}
 .motif{font-size:15px}
 .motif b{font-family:var(--font-display);font-size:18px}
 .progress{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .track{flex:1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
 .fill{height:100%;background:var(--accent);width:0;transition:width .3s}
 .warn{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:8px 10px;font-size:14px;font-weight:600}
-.diag summary{cursor:pointer;color:var(--muted);font-size:14px;padding:4px 0}
 
-main{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px;padding-block:8px 12px;overflow:hidden}
-/* Réglages toujours visibles en haut ; seul l'historique défile */
-.pinned{flex:none;display:grid;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+main{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding-block:8px 12px;overflow:hidden}
+/* Réglages toujours visibles en haut ; seul le contenu de l'onglet défile */
+.pinned{flex:none;display:grid;gap:10px}
 .pinned h2{margin:0}
+.tabs{flex:none;display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.tabs button{flex:none;font:inherit;font-size:14px;font-weight:600;color:var(--muted);background:none;border:0;border-bottom:3px solid transparent;padding:8px 10px;cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
 .scroller{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;-webkit-overflow-scrolling:touch}
 .scroller>*{flex:none}
-.scroller h2{margin:0}
+.panel{display:flex;flex-direction:column;gap:12px}
 h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 8px;font-weight:600}
 .settings{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .settings label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
-.settings input{font:inherit;font-size:16px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);width:100%}
-.log{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.log li{display:flex;align-items:center;gap:12px;padding:9px 12px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
-.log li:first-child{border-top:0}
+.settings input,.settings select{font:inherit;font-size:16px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);width:100%}
+.list{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.list li{display:flex;align-items:center;gap:12px;padding:9px 12px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.list li:first-child{border-top:0}
 .log .v{font-family:var(--font-display);font-weight:800;font-size:20px;min-width:3ch}
 .log .t{color:var(--muted);font-size:13px;flex:1}
 .log .gap{font-size:11px;color:var(--warn);background:var(--warn-bg);border-radius:6px;padding:2px 6px;font-weight:600}
-.log button{background:none;border:0;color:var(--muted);font-size:20px;line-height:1;padding:4px 6px;cursor:pointer}
+.list .x{background:none;border:0;color:var(--muted);font-size:20px;line-height:1;padding:4px 6px;cursor:pointer}
+.proj{cursor:pointer}
+.proj .name{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proj .meta{color:var(--muted);font-size:13px;white-space:nowrap}
+.proj.current{background:color-mix(in srgb, var(--accent) 10%, var(--surface))}
+.proj.current .name::after{content:" · ouvert";color:var(--accent);font-weight:600;font-size:13px}
 .help{color:var(--muted);font-size:14px;line-height:1.55;margin:0}
 .help b{color:var(--ink)}
+.empty-note{color:var(--muted);font-size:14px;margin:0}
 .tools{display:flex;gap:8px;flex-wrap:wrap}
 .ghost{background:none;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer}
+.ghost.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
 .ghost.danger{color:var(--hot);border-color:var(--hot)}
 .setinfo{grid-column:1/-1;margin:0;font-size:14px;color:var(--accent);font-weight:600}
 .toggle{grid-column:1/-1;display:flex!important;align-items:center;gap:10px;font-size:15px!important;color:var(--ink)!important}
 .settings .toggle input{width:22px;height:22px;accent-color:var(--accent);flex:none}
+details.box summary{cursor:pointer;color:var(--muted);font-size:14px;padding:4px 0}
 
 footer{border-top:1px solid var(--line);background:var(--surface);padding-block:12px calc(12px + env(safe-area-inset-bottom,0px))}
 .bar{display:flex;gap:10px;align-items:center}
-form{flex:1;display:flex;gap:8px;min-width:0}
+form.goto{flex:1;display:flex;gap:8px;min-width:0}
 #text{flex:1;min-width:0;font:inherit;font-size:17px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .add{font:inherit;font-weight:600;padding:0 14px;border-radius:12px;border:0;background:var(--ink);color:var(--bg);cursor:pointer}
 .hint{font-size:12px;color:var(--muted);margin:8px 0 0;min-height:16px}
 .hint.err{color:var(--hot)}
-button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-/* iPad et grands écrans : rang à gauche, historique et réglages à droite */
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+/* iPad et grands écrans : rang à gauche, réglages et onglets à droite */
 @media (min-width:700px){
-  body{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(300px,1fr);grid-template-rows:auto minmax(0,1fr) auto;
+  body{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(320px,1fr);grid-template-rows:auto minmax(0,1fr) auto;
     grid-template-areas:"head head" "top main" "foot foot"}
   header{grid-area:head;padding-block:16px 0}
   #project{font-size:22px}
@@ -146,25 +159,43 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
     <div class="tools">
       <button id="testVoice" class="ghost" type="button">Tester la voix</button>
       <button id="undo" class="ghost" type="button">Annuler le dernier</button>
-      <button id="clear" class="ghost" type="button">Nouveau tricot</button>
     </div>
   </section>
+
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button type="button" role="tab" data-tab="hist">Historique</button>
+    <button type="button" role="tab" data-tab="projects">Tricots</button>
+    <button type="button" role="tab" data-tab="help">Aide</button>
+  </nav>
+
   <section class="scroller">
-    <h2>Historique</h2>
-    <ul id="log" class="log"></ul>
-    <details id="helpBox" class="diag">
-      <summary>Aide</summary>
-      <p id="help" class="help">Touche <b>+1</b> à la fin de chaque rang : le numéro est noté et lu à voix haute.<br>
+    <div class="panel" id="tab-hist" role="tabpanel">
+      <ul id="log" class="list log"></ul>
+      <p id="logEmpty" class="empty-note">Aucun rang noté pour ce tricot. Touche <b>+1</b> à la fin de ton premier rang.</p>
+    </div>
+
+    <div class="panel" id="tab-projects" role="tabpanel" hidden>
+      <div class="tools">
+        <button id="newProject" class="ghost primary" type="button">+ Nouveau tricot</button>
+        <button id="delProject" class="ghost" type="button">Supprimer ce tricot</button>
+      </div>
+      <ul id="projects" class="list"></ul>
+      <p class="help">Chaque tricot garde ses rangs, son motif et son objectif. Touche un tricot pour l’ouvrir ; son nom se change en haut de l’écran.</p>
+    </div>
+
+    <div class="panel" id="tab-help" role="tabpanel" hidden>
+      <p class="help">Touche <b>+1</b> à la fin de chaque rang : le numéro est noté et lu à voix haute.<br>
         Une erreur ? Touche <b>Annuler le dernier</b>, ou la croix à côté du rang dans l’historique. Pour reprendre à un rang précis, tape son numéro en bas puis <b>OK</b>.<br>
         <b>Motif</b> : nombre de rangs avant que le motif se répète (affiche « Rang 3 / 8 du motif »). <b>Objectif</b> : nombre total de rangs (barre de progression et message vocal quand il est atteint).<br>
-        L’écran reste allumé tant que l’app est ouverte.</p>
-    </details>
+        <b>Tricots</b> : un compteur par ouvrage (dos, manches…).<br>
+        L’écran reste allumé tant que l’app est ouverte. Les données restent dans Safari, sur cet appareil.</p>
+    </div>
   </section>
 </main>
 
 <footer class="wrap">
   <div class="bar">
-    <form id="form" autocomplete="off">
+    <form id="form" class="goto" autocomplete="off">
       <input id="text" inputmode="numeric" enterkeyhint="done" placeholder="Aller au rang… (ex. 12)" aria-label="Aller au rang">
       <button class="add" type="submit">OK</button>
     </form>
@@ -174,11 +205,12 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 
 <script>
 /* Version de l’app : à augmenter à chaque changement (et à noter dans le README) */
-const APP_VERSION = "16";
+const APP_VERSION = "17";
 const APP_DATE = "7 déc. 2026";
+const $ = id => document.getElementById(id);
 
 /* ---------- Mise à jour ---------- */
-const verBtn = document.getElementById("version");
+const verBtn = $("version");
 let newerVersion = null;
 function showVersion(msg){
   verBtn.classList.toggle("new", !!newerVersion);
@@ -211,95 +243,69 @@ if (location.protocol.startsWith("http")){
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkUpdate(); });
   if (/[?&]v=\d/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); // adresse propre après mise à jour
 }
-/* ---------- Nombres en français (y compris septante / huitante / nonante) ---------- */
+
+/* ---------- Nombres en français, pour « Aller au rang » (ex. 12, douze, quatre-vingt-dix) ---------- */
 const WORDS = {
   "zéro":0, zero:0, un:1, une:1, deux:2, trois:3, quatre:4, cinq:5, six:6, sept:7, huit:8, neuf:9,
   dix:10, onze:11, douze:12, treize:13, quatorze:14, quinze:15, seize:16,
   vingt:20, vingts:20, trente:30, quarante:40, cinquante:50, soixante:60,
-  septante:70, huitante:80, octante:80, nonante:90, cent:100, cents:100, mille:1000,
+  septante:70, huitante:80, octante:80, nonante:90, cent:100, cents:100, mille:1000
 };
-const NEXT = /^(suivant|suivante|suivants|next|fini|terminé|encore)$/;
-const UNDO = /^(annule|annuler|annulé|efface|effacer|retour|oups|erreur)$/;
-const isTens = v => v >= 20 && v <= 90 && v % 10 === 0;
-
-function partsValue(parts){
+function parseRow(text){
+  const t = text.trim().toLowerCase();
+  if (/^\d+$/.test(t)) return parseInt(t, 10);
+  const parts = t.replace(/[^a-zàâçéèêëîïôûùüÿ\s-]/g, " ").split(/[\s-]+/).filter(Boolean);
+  if (!parts.length || !parts.every(p => p === "et" || p in WORDS)) return null;
   let total = 0, cur = 0;
-  for (let k = 0; k < parts.length; k++){
-    const p = parts[k];
-    if (p === "et") continue;
+  parts.forEach((p, k) => {
+    if (p === "et") return;
     const v = WORDS[p];
     if (v === 100) cur = (cur || 1) * 100;
     else if (v === 1000){ total += (cur || 1) * 1000; cur = 0; }
     else if (v === 20 && cur % 10 === 4 && parts[k-1] === "quatre") cur = cur - 4 + 80;
     else cur += v;
-  }
+  });
   return total + cur;
 }
-function wordParts(tok){
-  const parts = tok.split("-").filter(Boolean);
-  return parts.length && parts.every(p => p === "et" || p in WORDS) && parts.some(p => p !== "et") ? parts : null;
+
+/* ---------- Données : plusieurs tricots ---------- */
+const KEY = "compteur-tricot-v2", OLD_KEY = "compteur-rangs-v1";
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+function newProject(name){ return { id: uid(), name: name || "", rep: "", goal: "", entries: [], created: Date.now() }; }
+let db = null;
+try { db = JSON.parse(localStorage.getItem(KEY)); } catch(e){}
+if (!db || !Array.isArray(db.projects) || !db.projects.length){
+  // reprise des données d'avant (un seul tricot)
+  let old = null; try { old = JSON.parse(localStorage.getItem(OLD_KEY)); } catch(e){}
+  const p = newProject(old && old.project);
+  if (old){ p.rep = old.rep || ""; p.goal = old.goal || ""; p.entries = Array.isArray(old.entries) ? old.entries : []; }
+  db = { current: p.id, voice: old ? old.voice !== false : true, tab: "hist", projects: [p] };
 }
-// Phrase → suite d'éléments : nombres, "next" ou "undo".
-// « un deux trois » → [1,2,3] ; « vingt et un » → [21] ; « rang suivant » → ["next"] ; « plus un » → ["next"]
-function parseItems(text){
-  const toks = text.toLowerCase().replace(/[’']/g," ").replace(/[^0-9a-zàâçéèêëîïôûùüÿ\-\s+]/g," ").split(/\s+/).filter(Boolean);
-  const out = [];
-  let group = null;
-  const flush = () => { if (group){ out.push(partsValue(group)); group = null; } };
-  for (let i = 0; i < toks.length; i++){
-    const t = toks[i];
-    if ((t === "plus" || t === "+") && /^(un|une|1)$/.test(toks[i+1]||"")){ flush(); out.push("next"); i++; continue; }
-    if (t === "+1"){ flush(); out.push("next"); continue; }
-    if (NEXT.test(t)){ flush(); out.push("next"); continue; }
-    if (UNDO.test(t)){ flush(); if (!UNDO.test(toks[i-1]||"")) out.push("undo"); continue; }  // « oups, annule » = une seule annulation
-    if (/^\d+$/.test(t)){ flush(); out.push(parseInt(t,10)); continue; }
-    if (t === "et" && group && isTens(WORDS[group[group.length-1]]) && /^(un|une|onze)$/.test(toks[i+1]||"")){ group.push("et"); continue; }
-    const parts = wordParts(t);
-    if (!parts){ flush(); continue; }
-    if (group){
-      const lastP = group[group.length-1], lastV = WORDS[lastP], firstV = WORDS[parts[0]];
-      const join =
-        lastP === "et" ||
-        lastV === 100 || lastV === 1000 || firstV === 100 || firstV === 1000 ||
-        (lastP === "quatre" && /^vingts?$/.test(parts[0])) ||
-        (isTens(lastV) && firstV > 0 && firstV < 10) ||
-        (lastV === 10 && group.length > 1 && firstV >= 7 && firstV <= 9) ||
-        ((lastV === 60 || lastV === 20 && group.includes("quatre")) && firstV >= 10 && firstV <= 16);
-      if (join){ group.push(...parts); continue; }
-      flush();
-    }
-    group = parts.slice();
-  }
-  flush();
-  return out;
+if (!db.projects.some(p => p.id === db.current)) db.current = db.projects[0].id;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch(e){} };
+save();
+const P = () => db.projects.find(p => p.id === db.current);
+const current = () => { const E = P().entries; return E.length ? E[E.length-1].v : 0; };
+const projName = p => p.name || "Tricot sans nom";
+
+function apply(action){
+  const E = P().entries;
+  if (action === "undo"){ if (!E.length) return; E.pop(); }
+  else E.push({ v: action === "next" ? current() + 1 : action, t: Date.now() });
+  const fwd = action !== "undo";
+  save(); render(fwd); announce(fwd);
 }
 
-/* ---------- État ---------- */
-const KEY = "compteur-rangs-v1";
-let state = { project: "", rep: "", goal: "", entries: [], voice: true };
-try { Object.assign(state, JSON.parse(localStorage.getItem(KEY)) || {}); } catch(e){}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} };
-const $ = id => document.getElementById(id);
-const current = () => state.entries.length ? state.entries[state.entries.length-1].v : 0;
-
-function apply(items){
-  if (!items.length) return;
-  let changed = false;
-  for (const it of items){
-    if (it === "undo"){ if (state.entries.length){ state.entries.pop(); changed = true; } }
-    else { state.entries.push({ v: it === "next" ? current() + 1 : it, t: Date.now() }); changed = true; }
-  }
-  if (changed){ const fwd = items[items.length-1] !== "undo"; save(); render(fwd); announce(fwd); }
-}
-
+/* ---------- Affichage ---------- */
 function render(flash){
-  const E = state.entries, row = current();
+  const p = P(), E = p.entries, row = current();
+  if (document.activeElement !== $("project")) $("project").value = p.name;
   const el = $("row");
   el.textContent = row;
   el.classList.toggle("empty", !E.length);
   if (flash){ el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); setTimeout(()=>el.classList.remove("flash"),180); }
 
-  const rep = parseInt(state.rep,10), goal = parseInt(state.goal,10);
+  const rep = parseInt(p.rep,10), goal = parseInt(p.goal,10);
   const m = $("motif");
   const info = [];
   if (rep > 0){
@@ -333,7 +339,16 @@ function render(flash){
     else w.hidden = true;
   } else w.hidden = true;
 
-  const log = $("log"); log.textContent = "";
+  // réglages du tricot ouvert (sans écraser un champ en cours de saisie)
+  if (document.activeElement !== $("rep")) $("rep").value = p.rep;
+  if (document.activeElement !== $("goal")) $("goal").value = p.goal;
+  $("voice").checked = db.voice !== false;
+
+  renderLog(); renderProjects(); renderTabs();
+}
+
+function renderLog(){
+  const E = P().entries, log = $("log"); log.textContent = "";
   for (let i = E.length-1; i >= 0 && i >= E.length-300; i--){
     const e = E[i];
     const li = document.createElement("li");
@@ -346,44 +361,77 @@ function render(flash){
       g.textContent = e.v === E[i-1].v ? "doublon" : (e.v > E[i-1].v ? "saut" : "retour");
       li.append(g);
     }
-    const x = document.createElement("button"); x.type="button"; x.textContent="×"; x.setAttribute("aria-label","Supprimer le rang "+e.v);
-    x.onclick = () => { state.entries.splice(i,1); save(); render(); };
+    const x = document.createElement("button"); x.type="button"; x.className="x"; x.textContent="×"; x.setAttribute("aria-label","Supprimer le rang "+e.v);
+    x.onclick = () => { E.splice(i,1); save(); render(); };
     li.append(x); log.append(li);
   }
   log.hidden = !E.length;
-  if (!E.length) $("helpBox").open = true;
+  $("logEmpty").hidden = !!E.length;
 }
 
-/* ---------- Saisie au clavier et boutons ---------- */
+const lastActivity = p => p.entries.length ? p.entries[p.entries.length-1].t : (p.created || 0);
+function renderProjects(){
+  const ul = $("projects"); ul.textContent = "";
+  const sorted = db.projects.slice().sort((a,b) => lastActivity(b) - lastActivity(a));
+  for (const p of sorted){
+    const li = document.createElement("li"); li.className = "proj" + (p.id === db.current ? " current" : "");
+    li.tabIndex = 0; li.setAttribute("role","button");
+    const n = document.createElement("span"); n.className = "name"; n.textContent = projName(p);
+    const row = p.entries.length ? p.entries[p.entries.length-1].v : 0;
+    const goal = parseInt(p.goal,10);
+    const meta = document.createElement("span"); meta.className = "meta";
+    meta.textContent = "rang " + row + (goal > 0 ? " / " + goal : "") + (p.entries.length ? " · " + new Date(lastActivity(p)).toLocaleDateString("fr-CH",{day:"numeric",month:"short"}) : "");
+    li.append(n, meta);
+    const open = () => { if (p.id !== db.current){ db.current = p.id; save(); render(); hint("Tricot ouvert : " + projName(p)); } };
+    li.onclick = open; li.onkeydown = e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); open(); } };
+    ul.append(li);
+  }
+}
+
+/* ---------- Onglets ---------- */
+function renderTabs(){
+  const tab = db.tab || "hist";
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab ? "true" : "false"));
+  document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== "tab-" + tab);
+}
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => { db.tab = b.dataset.tab; save(); renderTabs(); }));
+
+/* ---------- Saisie et boutons ---------- */
 $("form").addEventListener("submit", ev => {
   ev.preventDefault();
   const val = $("text").value.trim();
-  const items = parseItems(val);
-  if (!items.length){ hint("Je n’ai pas reconnu de numéro de rang dans « " + val + " ».", true); return; }
-  apply(items); $("text").value = ""; hint("");
+  const n = parseRow(val);
+  if (n === null){ hint("Tape un numéro de rang, par exemple 12.", true); return; }
+  apply(n); $("text").value = ""; hint(""); $("text").blur();
 });
-$("plus").onclick = () => apply(["next"]);
-$("undo").onclick = () => apply(["undo"]);
-$("voice").checked = state.voice !== false;
-$("voice").addEventListener("change", e => { state.voice = e.target.checked; save(); if (!e.target.checked) try { speechSynthesis.cancel(); } catch(_){} });
-$("project").value = state.project; $("rep").value = state.rep; $("goal").value = state.goal;
-$("project").addEventListener("input", e => { state.project = e.target.value; save(); });
-$("rep").addEventListener("input", e => { state.rep = e.target.value; save(); render(); });
-$("goal").addEventListener("input", e => { state.goal = e.target.value; save(); render(); });
+$("plus").onclick = () => apply("next");
+$("undo").onclick = () => apply("undo");
+$("voice").addEventListener("change", e => { db.voice = e.target.checked; save(); if (!e.target.checked) try { speechSynthesis.cancel(); } catch(_){} });
+$("project").addEventListener("input", e => { P().name = e.target.value; save(); renderProjects(); });
+$("rep").addEventListener("input", e => { P().rep = e.target.value; save(); render(); });
+$("goal").addEventListener("input", e => { P().goal = e.target.value; save(); render(); });
 
-let clearArmed = null;
-$("clear").onclick = () => {
-  const b = $("clear");
-  if (!clearArmed){
-    b.textContent = "Confirmer : tout effacer"; b.classList.add("danger");
-    clearArmed = setTimeout(()=>{ clearArmed=null; b.textContent="Nouveau tricot"; b.classList.remove("danger"); }, 3000);
+$("newProject").onclick = () => {
+  const p = newProject("Tricot " + (db.projects.length + 1));
+  db.projects.push(p); db.current = p.id; save(); render();
+  hint("Nouveau tricot créé. Donne-lui un nom en haut de l’écran.");
+  $("project").focus(); $("project").select();
+};
+let delArmed = null;
+$("delProject").onclick = () => {
+  const b = $("delProject");
+  if (!delArmed){
+    b.textContent = "Confirmer : supprimer « " + projName(P()) + " »"; b.classList.add("danger");
+    delArmed = setTimeout(()=>{ delArmed=null; b.textContent="Supprimer ce tricot"; b.classList.remove("danger"); }, 3500);
     return;
   }
-  clearTimeout(clearArmed); clearArmed = null;
-  b.textContent = "Nouveau tricot"; b.classList.remove("danger");
-  state = { project: "", rep: "", goal: "", entries: [], voice: state.voice };
-  $("project").value = ""; $("rep").value = ""; $("goal").value = "";
-  save(); render();
+  clearTimeout(delArmed); delArmed = null;
+  b.textContent = "Supprimer ce tricot"; b.classList.remove("danger");
+  const gone = projName(P());
+  db.projects = db.projects.filter(p => p.id !== db.current);
+  if (!db.projects.length) db.projects.push(newProject(""));
+  db.current = db.projects.slice().sort((a,b) => lastActivity(b) - lastActivity(a))[0].id;
+  save(); render(); hint("« " + gone + " » supprimé.");
 };
 
 function hint(msg, err){ const h = $("hint"); h.textContent = msg; h.classList.toggle("err", !!err); }
@@ -405,9 +453,9 @@ function speak(text){
 }
 function announce(forward){
   // objectif atteint en avançant (pas en annulant) : message dit même si la lecture des numéros est coupée
-  const goal = parseInt(state.goal,10), E = state.entries;
+  const p = P(), goal = parseInt(p.goal,10), E = p.entries;
   const goalHit = forward && goal > 0 && current() === goal && (E.length < 2 || E[E.length-2].v < goal);
-  if (state.voice === false && !goalHit) return;
+  if (db.voice === false && !goalHit) return;
   speak(goalHit ? current() + ". Objectif atteint, bravo !" : String(current()));
 }
 $("testVoice").addEventListener("click", () => {

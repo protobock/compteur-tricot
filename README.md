@@ -16,6 +16,7 @@ Le numéro de version s'affiche en haut de l'écran (ex. « v5 »). S'il ne corr
 
 | Version | Date | Changements |
 |---|---|---|
+| v17 | 7 déc. 2026 | Plusieurs tricots : onglet « Tricots » pour créer, ouvrir et supprimer des ouvrages ; onglets dans la colonne de droite ; reprise automatique du tricot existant |
 | v16 | 7 déc. 2026 | Micro abandonné : grand bouton +1, voix lue au toucher, écran toujours allumé, aide mise à jour |
 | v15 | 7 déc. 2026 | Message vocal « Objectif atteint, bravo ! » quand le rang atteint l'objectif (même si la lecture des numéros est coupée) |
 | v14 | 7 déc. 2026 | Motif et objectif toujours visibles : contenu de gauche calé en haut, numéro adapté à la hauteur de l'écran, résumé sous les réglages, motif affiché dès le rang 0 |
