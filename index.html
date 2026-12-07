@@ -66,6 +66,11 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .upcoming b{color:var(--ink)}
 .addform{display:grid;grid-template-columns:5.5em 1fr auto;gap:8px}
 .addform input{font:inherit;font-size:16px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);min-width:0}
+.repform{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+.repform input{font:inherit;font-size:16px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);min-width:0}
+.repform .n{width:4.5em}
+.repform .t{flex:1 1 12em}
+.subhead{margin:6px 0 0}
 .rem .r{font-family:var(--font-display);font-weight:800;min-width:5.5em;white-space:nowrap}
 .rem .txt{flex:1;min-width:0}
 .rem.past{opacity:.55}
@@ -207,6 +212,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <button class="ghost primary" type="submit">Ajouter</button>
       </form>
       <ul id="remList" class="list"></ul>
+      <h2 class="subhead">Rappels répétés</h2>
+      <form id="repForm" class="repform" autocomplete="off">
+        Tous les <input id="repEvery" class="n" type="number" inputmode="numeric" min="1" placeholder="6" aria-label="Tous les combien de rangs">
+        rangs, dès le rang <input id="repFrom" class="n" type="number" inputmode="numeric" min="1" placeholder="10" aria-label="À partir du rang">
+        jusqu’au <input id="repTo" class="n" type="number" inputmode="numeric" min="1" placeholder="(fin)" aria-label="Jusqu’au rang (facultatif)">
+        <input id="repText" class="t" placeholder="ex. diminuer 1 maille de chaque côté" aria-label="Texte du rappel répété">
+        <button class="ghost primary" type="submit">Ajouter</button>
+      </form>
+      <ul id="repList" class="list"></ul>
       <p id="remEmpty" class="empty-note">Aucun rappel. Ajoute un rang et une consigne : l’app te la lira juste avant de tricoter ce rang.</p>
     </div>
 
@@ -224,7 +238,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         Une erreur ? Touche <b>Annuler le dernier</b>, ou la croix à côté du rang dans l’historique. Pour reprendre à un rang précis, tape son numéro en bas puis <b>OK</b>.<br>
         <b>Motif</b> : nombre de rangs avant que le motif se répète (affiche « Rang 3 / 8 du motif »). <b>Objectif</b> : nombre total de rangs (barre de progression et message vocal quand il est atteint).<br>
         <b>Rang 1 tricoté</b> : indique si le rang 1 est sur l’endroit ou l’envers ; l’app affiche alors le côté du prochain rang. Choisis « en rond » pour un tricot circulaire.<br>
-        <b>Rappels</b> : une consigne liée à un rang (« rang 40 : diminuer »), lue à voix haute et affichée quand tu finis le rang d’avant, pour l’avoir sous les yeux en tricotant ce rang.<br>
+        <b>Rappels</b> : une consigne liée à un rang (« rang 40 : diminuer »), ou répétée (« tous les 6 rangs dès le rang 10 »), lue à voix haute et affichée quand tu finis le rang d’avant, pour l’avoir sous les yeux en tricotant ce rang.<br>
         <b>Tricots</b> : un compteur par ouvrage (dos, manches…).<br>
         L’écran reste allumé tant que l’app est ouverte. Les données restent dans Safari, sur cet appareil.</p>
     </div>
@@ -243,7 +257,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 <script>
 /* Version de l’app : à augmenter à chaque changement (et à noter dans le README) */
-const APP_VERSION = "19";
+const APP_VERSION = "20";
 const APP_DATE = "7 déc. 2026";
 const $ = id => document.getElementById(id);
 
@@ -328,14 +342,21 @@ const projName = p => p.name || "Tricot sans nom";
 
 /* Rappels : consigne pour un rang, donnée quand on vient de finir le rang d'avant
    (le grand numéro est le dernier rang terminé ; le rappel du rang 40 arrive à la fin du rang 39) */
+const repeatHits = (r, n) => n >= r.from && (n - r.from) % r.every === 0 && (!r.to || n <= r.to);
+function repeatAfter(r, n){ // première occurrence strictement après le rang n
+  const k = n < r.from ? r.from : r.from + (Math.floor((n - r.from) / r.every) + 1) * r.every;
+  return (!r.to || k <= r.to) ? k : null;
+}
 function remindersFor(nextRow){
   const p = P(), out = [];
   for (const r of (p.reminders || [])) if (r.row === nextRow) out.push(r.text);
+  for (const r of (p.repeats || [])) if (repeatHits(r, nextRow)) out.push(r.text);
   return out;
 }
 function nextReminder(nextRow){
   const p = P(); let best = null;
   for (const r of (p.reminders || [])) if (r.row > nextRow && (!best || r.row < best.row)) best = { row: r.row, text: r.text };
+  for (const r of (p.repeats || [])){ const k = repeatAfter(r, nextRow); if (k && (!best || k < best.row)) best = { row: k, text: r.text }; }
   return best;
 }
 
@@ -455,8 +476,32 @@ function renderReminders(){
     x.onclick = () => { p.reminders = p.reminders.filter(o => o.id !== r.id); save(); render(); };
     li.append(n, t, x); ul.append(li);
   }
-  ul.hidden = !list.length; $("remEmpty").hidden = !!list.length;
+  ul.hidden = !list.length;
+  const rl = $("repList"); rl.textContent = "";
+  const reps = p.repeats || [];
+  for (const r of reps){
+    const li = document.createElement("li"); li.className = "rem" + (r.to && r.to <= row ? " past" : "");
+    const n = document.createElement("span"); n.className = "r"; n.textContent = "Tous les " + r.every;
+    const t = document.createElement("span"); t.className = "txt";
+    t.textContent = r.text + " · rangs " + r.from + ", " + (r.from + r.every) + ", " + (r.from + 2*r.every) + "…" + (r.to ? " jusqu’au " + r.to : "");
+    const x = document.createElement("button"); x.type = "button"; x.className = "x"; x.textContent = "×"; x.setAttribute("aria-label", "Supprimer le rappel répété « " + r.text + " »");
+    x.onclick = () => { p.repeats = p.repeats.filter(o => o.id !== r.id); save(); render(); };
+    li.append(n, t, x); rl.append(li);
+  }
+  rl.hidden = !reps.length;
+  $("remEmpty").hidden = !!(list.length || reps.length);
 }
+$("repForm").addEventListener("submit", ev => {
+  ev.preventDefault();
+  const every = parseInt($("repEvery").value, 10), from = parseInt($("repFrom").value, 10) || every;
+  const to = parseInt($("repTo").value, 10) || 0, text = $("repText").value.trim();
+  if (!(every > 0)){ hint("Indique tous les combien de rangs (ex. 6).", true); $("repEvery").focus(); return; }
+  if (!text){ hint("Écris la consigne du rappel répété.", true); $("repText").focus(); return; }
+  if (to && to < from){ hint("Le dernier rang doit être après le premier.", true); $("repTo").focus(); return; }
+  const p = P(); (p.repeats = p.repeats || []).push({ id: uid(), every, from, to, text });
+  ["repEvery","repFrom","repTo","repText"].forEach(id => $(id).value = ""); save(); render();
+  hint("Rappel répété ajouté : tous les " + every + " rangs dès le rang " + from + ".");
+});
 $("remForm").addEventListener("submit", ev => {
   ev.preventDefault();
   const row = parseInt($("remRow").value, 10), text = $("remText").value.trim();
