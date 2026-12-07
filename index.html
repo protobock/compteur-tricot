@@ -74,6 +74,8 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
 .tools{display:flex;gap:8px;flex-wrap:wrap}
 .ghost{background:none;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer}
 .ghost.danger{color:var(--hot);border-color:var(--hot)}
+.toggle{grid-column:1/-1;display:flex!important;align-items:center;gap:10px;font-size:15px!important;color:var(--ink)!important}
+.settings .toggle input{width:22px;height:22px;accent-color:var(--accent);flex:none}
 
 footer{border-top:1px solid var(--line);background:var(--surface);padding-block:12px calc(12px + env(safe-area-inset-bottom,0px))}
 .bar{display:flex;gap:10px;align-items:center}
@@ -143,6 +145,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
     <div class="settings">
       <label for="rep">Motif (rangs)<input id="rep" type="number" inputmode="numeric" min="0" placeholder="ex. 8"></label>
       <label for="goal">Objectif (rangs)<input id="goal" type="number" inputmode="numeric" min="0" placeholder="ex. 120"></label>
+      <label class="toggle" for="voice"><input id="voice" type="checkbox"> Lire le numéro du rang à voix haute</label>
     </div>
   </section>
   <section class="tools">
@@ -232,7 +235,7 @@ function parseItems(text){
 
 /* ---------- État ---------- */
 const KEY = "compteur-rangs-v1";
-let state = { project: "", rep: "", goal: "", entries: [] };
+let state = { project: "", rep: "", goal: "", entries: [], voice: true };
 try { Object.assign(state, JSON.parse(localStorage.getItem(KEY)) || {}); } catch(e){}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} };
 const $ = id => document.getElementById(id);
@@ -245,7 +248,7 @@ function apply(items){
     if (it === "undo"){ if (state.entries.length){ state.entries.pop(); changed = true; } }
     else { state.entries.push({ v: it === "next" ? current() + 1 : it, t: Date.now() }); changed = true; }
   }
-  if (changed){ save(); render(items[items.length-1] !== "undo"); }
+  if (changed){ save(); render(items[items.length-1] !== "undo"); announce(); }
 }
 
 function render(flash){
@@ -307,6 +310,8 @@ $("form").addEventListener("submit", ev => {
 });
 $("plus").onclick = () => apply(["next"]);
 $("undo").onclick = () => apply(["undo"]);
+$("voice").checked = state.voice !== false;
+$("voice").addEventListener("change", e => { state.voice = e.target.checked; save(); if (!e.target.checked) try { speechSynthesis.cancel(); } catch(_){} });
 $("project").value = state.project; $("rep").value = state.rep; $("goal").value = state.goal;
 $("project").addEventListener("input", e => { state.project = e.target.value; save(); });
 $("rep").addEventListener("input", e => { state.rep = e.target.value; save(); render(); });
@@ -322,7 +327,7 @@ $("clear").onclick = () => {
   }
   clearTimeout(clearArmed); clearArmed = null;
   b.textContent = "Nouveau tricot"; b.classList.remove("danger");
-  state = { project: "", rep: "", goal: "", entries: [] };
+  state = { project: "", rep: "", goal: "", entries: [], voice: state.voice };
   $("project").value = ""; $("rep").value = ""; $("goal").value = "";
   save(); render();
 };
@@ -334,6 +339,40 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, wanted = false, wakeLock = null;
 let committed = {};      // index de résultat → éléments déjà appliqués pour ce résultat
 let stableTimer = null;
+let recOn = false, speaking = false, muteUntil = 0;
+
+/* ---------- Lecture à voix haute ---------- */
+const TTS = "speechSynthesis" in window ? window.speechSynthesis : null;
+let frVoice = null;
+function pickVoice(){ if (TTS) frVoice = TTS.getVoices().find(v => /^fr(-|_|$)/i.test(v.lang) && /amélie|amelie|thomas|audrey/i.test(v.name)) || TTS.getVoices().find(v => /^fr/i.test(v.lang)) || null; }
+if (TTS){ pickVoice(); TTS.onvoiceschanged = pickVoice; }
+let ttsUnlocked = false;
+function unlockTTS(){ // iOS : la première lecture doit partir d'un toucher
+  if (!TTS || ttsUnlocked) return; ttsUnlocked = true;
+  try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; TTS.speak(u); } catch(e){}
+}
+document.addEventListener("pointerdown", unlockTTS, { capture: true });
+document.addEventListener("keydown", unlockTTS, { capture: true });
+
+function announce(){
+  if (!TTS || state.voice === false) return;
+  // on coupe le micro pendant la lecture, sinon l'app s'entendrait et noterait le rang une deuxième fois
+  clearTimeout(stableTimer);
+  speaking = true;
+  if (rec && recOn) try { rec.abort(); } catch(e){}
+  TTS.cancel();
+  const u = new SpeechSynthesisUtterance(String(current()));
+  u.lang = "fr-FR"; if (frVoice) u.voice = frVoice; u.rate = 1;
+  let ended = false;
+  const done = () => {
+    if (ended) return; ended = true;
+    speaking = false; muteUntil = Date.now() + 500;
+    if (wanted && !recOn) setTimeout(() => { if (wanted && !recOn && !speaking) try { startRec(); } catch(e){} }, 200);
+  };
+  u.onend = done; u.onerror = done;
+  setTimeout(done, 4000); // filet de sécurité si iOS ne signale pas la fin
+  TTS.speak(u);
+}
 
 function commit(i, text){
   const items = parseItems(text);
@@ -356,7 +395,9 @@ function startRec(){
   rec.interimResults = true;
   rec.maxAlternatives = 1;
   committed = {};
+  const me = rec; recOn = true;
   rec.onresult = e => {
+    if (speaking || Date.now() < muteUntil) return;
     for (let i = e.resultIndex; i < e.results.length; i++){
       const r = e.results[i], text = r[0].transcript;
       $("heard").textContent = "« " + text.trim() + " »";
@@ -377,8 +418,11 @@ function startRec(){
     }
   };
   rec.onend = () => {
+    if (me !== rec) return;
+    recOn = false;
     clearTimeout(stableTimer);
-    if (wanted) setTimeout(() => { if (wanted) try { startRec(); } catch(err){} }, 150);
+    if (speaking) return; // relancé à la fin de la lecture
+    if (wanted) setTimeout(() => { if (wanted && !recOn && !speaking) try { startRec(); } catch(err){} }, 150);
     else setListening(false);
   };
   rec.start();
@@ -392,6 +436,7 @@ $("mic").onclick = () => {
   if (!SR){ hint("Ce navigateur ne propose pas la reconnaissance vocale. Sur iPhone, ouvre la page dans Safari.", true); return; }
   if (wanted){
     wanted = false; try { rec && rec.stop(); } catch(e){}
+    recOn = false;
     setListening(false); $("heard").textContent = "";
     try { wakeLock && wakeLock.release(); } catch(e){}
     return;
